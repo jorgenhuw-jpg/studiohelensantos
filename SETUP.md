@@ -26,7 +26,8 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
 - [x] **Etapa 5** — telas da cliente
   - Home, fluxo de agendamento em 3 passos, meus agendamentos, anamnese e
     fidelidade
-- [ ] Etapa 6 — notificações push + despesas
+- [x] **Etapa 6** — notificações push + despesas
+  - Despesas (CRUD + filtro mensal) e Web Push (assinatura + service worker)
 - [ ] Etapa 7 — dashboard financeiro + PWA/deploy
 
 ## Stack
@@ -267,6 +268,29 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 **Utilitários**
 - `src/utils/return-cycle.ts` + `tests/return-cycle.test.ts` (4 testes).
 
+## O que a Etapa 6 entregou
+
+**Despesas (`app/admin/(tabs)/expenses.tsx`)**
+- Listagem por mês com totalizador.
+- Navegação entre meses.
+- Lançamento/edição com descrição, categoria, valor (máscara), data e forma
+  de pagamento.
+- Exclusão com confirmação.
+
+**Web Push (fundação)**
+- `database/06_push.sql` — tabela `push_subscriptions` com RLS por usuário.
+- `public/sw.js` — service worker com `push` e `notificationclick`.
+- `src/services/push.ts` e `src/utils/push.ts` — registro do service worker,
+  pedido de permissão, inscrição no PushManager e persistência no Supabase.
+- Toggle de notificações no perfil da cliente (web).
+- Chave pública VAPID em `EXPO_PUBLIC_VAPID_PUBLIC_KEY` (`.env.example`).
+
+**Pendente para entrega real dos lembretes**
+- A chave privada VAPID já foi gerada (ver `.env.example`/SETUP.md).
+- Falta criar a Edge Function agendada (cron) que consulta agendamentos das
+  próximas 24h/2h e dispara as notificações via Web Push / Expo Push.
+  Isso será tratado na Etapa 7 (ou em uma etapa dedicada de backend).
+
 ## Validação executada
 
 - `npx tsc --noEmit` sem erros.
@@ -291,6 +315,6 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-1. Confirmar a Etapa 5 para iniciarmos a **Etapa 6** — notificações push
-   (Web Push + Mobile) e módulo de compras/despesas (criação, edição e
-   exclusão com filtro mensal).
+1. Confirmar a Etapa 6 para iniciarmos a **Etapa 7** — dashboard financeiro
+   (diário/semanal/mensal), configuração final do PWA (manifest/service worker)
+   e instruções de deploy.
