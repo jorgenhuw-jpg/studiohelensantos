@@ -34,6 +34,7 @@ Em **Project → Settings → Environment Variables**, adicione:
 | --- | --- | --- |
 | `EXPO_PUBLIC_SUPABASE_URL` | `https://ixbvejwhqfwucvqtgldy.supabase.co` | Production, Preview, Development |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_...` (o mesmo do `.env`) | Production, Preview, Development |
+| `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | chave pública VAPID (ver `.env.example`) | Production, Preview, Development |
 
 > A chave publishable é segura para o cliente (é o equivalente à anon key).
 > Nunca coloque a `service_role` aqui.
@@ -103,7 +104,26 @@ Na primeira vez ele pede login e a criação/link do projeto. O `.env` local **n
 
 ---
 
-## 6. Problemas comuns
+## 7. Web Push (notificações)
+
+O app registra um service worker (`/sw.js`) e pede permissão de notificação
+no perfil da cliente. A chave pública VAPID precisa estar configurada na Vercel
+(`EXPO_PUBLIC_VAPID_PUBLIC_KEY`); a chave **privada** nunca vai para o app —
+ela é usada apenas por uma Edge Function agendada (cron) no Supabase que
+dispara os lembretes 24h e 2h antes do atendimento.
+
+Chave privada VAPID (guardar em **Supabase → Project Settings → Edge Functions
+→ Secrets** como `VAPID_PRIVATE_KEY`, nunca no repositório):
+
+```
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0h6MpYotdZNOmiS7lnUtWzqRvQKZe-EiutxD8CdVcwyhRANCAATlRG-elBCu40GWT3UcAre6B9StHdP-rd5zFns02lyYm4U-sRVc2D5gI_XsE9Gwt28-9KcI7szK1Cr18f3sFvmY
+```
+
+A tabela `push_subscriptions` precisa existir no Supabase (rode
+`database/06_push.sql`).
+
+---
+
 
 | Sintoma | Causa |
 | --- | --- |

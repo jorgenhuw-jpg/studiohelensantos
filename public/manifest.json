@@ -1,0 +1,25 @@
+{
+  "name": "Studio Helen Santos",
+  "short_name": "Studio Helen",
+  "description": "Salão de estética feminina — depilação e design de sobrancelhas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7FD",
+  "theme_color": "#8E6BB1",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

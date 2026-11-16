@@ -28,7 +28,9 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
     fidelidade
 - [x] **Etapa 6** — notificações push + despesas
   - Despesas (CRUD + filtro mensal) e Web Push (assinatura + service worker)
-- [ ] Etapa 7 — dashboard financeiro + PWA/deploy
+- [x] **Etapa 7** — dashboard financeiro + PWA/deploy
+  - Dashboard (diário/semanal/mensal), manifest, service worker, deploy docs
+- [ ] (backend) Edge Function de envio de push (cron) — fora do escopo das 7 etapas de tela
 
 ## Stack
 
@@ -291,13 +293,34 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
   próximas 24h/2h e dispara as notificações via Web Push / Expo Push.
   Isso será tratado na Etapa 7 (ou em uma etapa dedicada de backend).
 
+## O que a Etapa 7 entregou
+
+**Dashboard financeiro (`app/admin/(tabs)/dashboard.tsx`)**
+- Filtros Hoje / Esta semana / Este mês.
+- Faturamento bruto, despesas, lucro líquido real, atendimentos concluídos.
+- Gráfico de gastos por categoria (barras).
+- Atalhos para configurações e sair.
+
+**PWA (`public/manifest.json`, `app/+html.tsx`, `public/sw.js`)**
+- Manifest com display standalone, cores do tema e ícones.
+- Injeção do manifest e apple-touch-icon no documento.
+- Service worker com push e notificationclick.
+- Registro automático do service worker no web.
+
+**Deploy**
+- `docs/deploy.md` atualizado com variável `EXPO_PUBLIC_VAPID_PUBLIC_KEY`,
+  chave privada VAPID (para Edge Function futura) e tabela `push_subscriptions`.
+- Variável configurada na Vercel (production/preview/development).
+
 ## Validação executada
 
 - `npx tsc --noEmit` sem erros.
 - `npx expo export --platform web` gerando bundle com sucesso.
 - `npx expo-doctor` sem problemas.
-- `npm test` — **44/44** (22 motor + 18 utilitários admin + 4 ciclo de retorno)
-  passando.
+- `npm test` — **44/44** passando.
+- Telas renderizadas no navegador sem erros no console.
+- Manifest publicado em `/manifest.json` e service worker em `/sw.js`.
+- `database/06_push.sql` disponível (rodar no Supabase para ativar push).
 - Telas renderizadas no navegador (login, painel da administradora) sem erros
   no console.
 - `database/05_scheduling.sql` executado no Supabase real pelo usuário.
@@ -315,6 +338,8 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-1. Confirmar a Etapa 6 para iniciarmos a **Etapa 7** — dashboard financeiro
-   (diário/semanal/mensal), configuração final do PWA (manifest/service worker)
-   e instruções de deploy.
+Todas as 7 etapas de tela foram concluídas. Pendências de backend/infra:
+1. Rodar `database/06_push.sql` no Supabase (tabela de inscrições push).
+2. Criar a Edge Function agendada (cron) que envia os lembretes 24h/2h antes
+   (usa a chave privada VAPID guardada em Secrets).
+3. (Opcional) Configurar login Apple (requer conta Apple Developer).
