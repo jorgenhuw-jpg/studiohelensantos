@@ -338,8 +338,8 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Pendências de backend
 
-1. Rodar `database/06_push.sql` (já feito) e `database/07_push_cron.sql` no
-   Supabase.
-2. Seguir `docs/push-setup.md` para publicar a Edge Function `send-reminders`
-   e agendar o cron.
-3. (Opcional, em standby) Login Apple — requer conta Apple Developer.
+1. ✅ `database/06_push.sql` rodado.
+2. ✅ `database/07_push_cron.sql` rodado.
+3. ✅ Edge Function `send-reminders` publicada e validada (resposta 200 com
+   `{ "ok": true }`).
+4. (Opcional, em standby) Login Apple — requer conta Apple Developer.
