@@ -5,19 +5,11 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { Platform } from 'react-native';
 
 import { getSupabase } from '@/lib/supabase';
-import {
-  authenticateWithBiometrics,
-  isBiometricEnabled,
-  isBiometricSupported,
-  setBiometricEnabled as persistBiometricPreference,
-} from '@/services/biometrics';
 import { ensureProfile } from '@/services/users';
 import type { User, UserRole } from '@/types/database';
 import { getErrorMessage } from '@/utils/errors';
@@ -31,16 +23,10 @@ export interface AuthContextValue {
   role: UserRole | null;
   isBootstrapping: boolean;
   isProfileLoading: boolean;
-  isSecurityCheckPending: boolean;
   profileError: string | null;
   isProfileComplete: boolean;
-  biometricAvailable: boolean | null;
-  biometricLocked: boolean;
   refreshProfile: () => void;
   signOut: () => Promise<void>;
-  unlockWithBiometrics: () => Promise<boolean>;
-  enableBiometricUnlock: () => Promise<void>;
-  disableBiometricUnlock: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -52,17 +38,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isProfileLoading, setIsProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
-
-  const [biometricAvailable, setBiometricAvailable] = useState<boolean | null>(
-    Platform.OS === 'web' ? false : null,
-  );
-  const [biometricLocked, setBiometricLocked] = useState(false);
-  const [securityCheckDone, setSecurityCheckDone] = useState(
-    Platform.OS === 'web',
-  );
-
-  const justSignedIn = useRef(false);
-  const autoLockChecked = useRef(false);
 
   /* ----------------------------- sessão ----------------------------- */
   useEffect(() => {
@@ -82,10 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === 'SIGNED_IN') {
-        justSignedIn.current = true;
-      }
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
     });
 
@@ -133,57 +105,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session?.user?.id, refreshTick]);
 
-  /* -------------------------- biometria ----------------------------- */
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-
-    let active = true;
-
-    isBiometricSupported()
-      .then((supported) => {
-        if (active) setBiometricAvailable(supported);
-      })
-      .catch(() => {
-        if (active) setBiometricAvailable(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Em aparelhos móveis, exige a biometria uma vez por abertura do app
-  // (somente para a admin que ativou o recurso).
-  useEffect(() => {
-    if (biometricAvailable === null) return;
-    if (!profile) return;
-    if (autoLockChecked.current) return;
-
-    let active = true;
-
-    (async () => {
-      let shouldLock = false;
-
-      if (
-        biometricAvailable &&
-        profile.role === 'admin' &&
-        !justSignedIn.current
-      ) {
-        shouldLock = await isBiometricEnabled().catch(() => false);
-      }
-
-      if (!active) return;
-
-      autoLockChecked.current = true;
-      if (shouldLock) setBiometricLocked(true);
-      setSecurityCheckDone(true);
-    })();
-
-    return () => {
-      active = false;
-    };
-  }, [biometricAvailable, profile]);
-
   const refreshProfile = useCallback(() => {
     setRefreshTick((tick) => tick + 1);
   }, []);
@@ -192,30 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await getSupabase().auth.signOut();
     setSession(null);
     setProfile(null);
-    setBiometricLocked(false);
   }, []);
-
-  const unlockWithBiometrics = useCallback(async () => {
-    const success = await authenticateWithBiometrics();
-    if (success) setBiometricLocked(false);
-    return success;
-  }, []);
-
-  const enableBiometricUnlock = useCallback(async () => {
-    await persistBiometricPreference(true);
-    autoLockChecked.current = true;
-    setSecurityCheckDone(true);
-    setBiometricAvailable(true);
-    setBiometricLocked(false);
-  }, []);
-
-  const disableBiometricUnlock = useCallback(async () => {
-    await persistBiometricPreference(false);
-    setBiometricLocked(false);
-  }, []);
-
-  const isSecurityCheckPending =
-    Platform.OS !== 'web' && Boolean(profile) && !securityCheckDone;
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -224,31 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: profile?.role ?? null,
       isBootstrapping,
       isProfileLoading,
-      isSecurityCheckPending,
       profileError,
       isProfileComplete: isProfileComplete(profile),
-      biometricAvailable,
-      biometricLocked,
       refreshProfile,
       signOut,
-      unlockWithBiometrics,
-      enableBiometricUnlock,
-      disableBiometricUnlock,
     }),
     [
       session,
       profile,
       isBootstrapping,
       isProfileLoading,
-      isSecurityCheckPending,
       profileError,
-      biometricAvailable,
-      biometricLocked,
       refreshProfile,
       signOut,
-      unlockWithBiometrics,
-      enableBiometricUnlock,
-      disableBiometricUnlock,
     ],
   );
 

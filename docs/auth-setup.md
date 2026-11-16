@@ -1,7 +1,7 @@
 # Autenticação — configuração no Supabase
 
 Guia para deixar o login da **cliente (Google/Apple)** e o login da
-**administradora (e-mail/senha + biometria)** funcionando no app.
+**administradora (e-mail/senha)** funcionando no app.
 
 Projeto Supabase deste app: `https://ixbvejwhqfwucvqtgldy.supabase.co`
 
@@ -14,21 +14,24 @@ O app usa estas URLs de retorno:
 | Ambiente | URL de retorno |
 |---|---|
 | Web (dev) | `http://localhost:8081/auth/callback` |
-| Web (produção) | `https://SEU-DOMINIO.com/auth/callback` |
+| Web (produção) | `https://studio-helen-santos.vercel.app/auth/callback` |
 | Build nativo (scheme do app) | `studiohelen://auth/callback` |
 | Expo Go (desenvolvimento) | `exp://SEU-IP:8081/--/auth/callback` |
 
 No painel: **Authentication > URL Configuration**.
 
 - **Site URL**: use a URL principal. Em desenvolvimento:
-  `http://localhost:8081`. Em produção, o domínio da Vercel/Netlify.
+  `http://localhost:8081`. Em produção:
+  `https://studio-helen-santos.vercel.app`.
 - **Redirect URLs** (adicione todas, uma por linha):
   ```
   http://localhost:8081/auth/callback
   http://localhost:8081/**
   studiohelen://auth/callback
   exp://**
-  https://SEU-DOMINIO.com/auth/callback
+  https://studio-helen-santos.vercel.app/auth/callback
+  https://studio-helen-santos.vercel.app/**
+  https://*.vercel.app/**
   ```
 
 > `exp://**` é necessário para testar o OAuth pelo **Expo Go**. Em build
@@ -114,19 +117,16 @@ No painel: **Authentication > URL Configuration**.
 4. O app bloqueia o login administrativo de contas que não tenham
    `role = 'admin'` (a sessão é encerrada e uma mensagem é exibida).
 
-### Como funciona a biometria
+### Acesso da administradora
 
-- **Android/iOS (app instalado)**: depois do primeiro login por e-mail/senha,
-  o app guarda apenas uma **preferência local** (SecureStore) de que o painel
-  deve ser desbloqueado com Face ID / impressão digital. A sessão do Supabase
-  continua persistida; a biometria protege o acesso ao app naquele aparelho.
-- **Navegador/PWA**: o acesso é sempre por **e-mail e senha** (fallback
-  seguro). A opção de biometria não aparece no web.
-- **Limitação conhecida**: não é um passkey WebAuthn verificado pelo servidor.
-  O Supabase tem suporte a **passkeys ainda experimental** e exigiria plugins
-  nativos + configuração de Relying Party; foi deliberadamente adiado para não
-  comprometer a estabilidade desta etapa. O desbloqueio biométrico local já
-  atende ao fluxo "acesso rápido e protegido" no celular.
+O painel usa **somente e-mail e senha** (Supabase Auth). Não há desbloqueio
+biométrico nesta versão: o recurso foi **removido em 16/11/2026** por decisão do
+projeto, para simplificar a Etapa 2.
+
+- A sessão continua persistida (AsyncStorage) e renovada automaticamente, então
+  a Helen permanece logada até tocar em **Sair**.
+- Se a biometria voltar a ser desejada, ela pode ser reintroduzida como melhoria
+  da Etapa 6/7 — o histórico está no Git (commits `3217abf`…`1f0dc00`).
 
 ---
 
@@ -140,8 +140,7 @@ Abrir app
   │    └─ Sim → carrega perfil
   │
   ├─ role = admin
-  │    ├─ biometria ativada no aparelho → tela de bloqueio (Face ID/digital)
-  │    └─ senão → /admin (AdminTabs)
+  │    └─ /admin (AdminTabs)
   │
   └─ role = client
        ├─ perfil incompleto → /complete-profile
@@ -168,8 +167,6 @@ Abrir app
 4. Preencha o cadastro e confirme o redirecionamento para as abas da cliente.
 5. Abra `http://localhost:8081/admin-login`, entre com a conta da Helen e
    confirme o redirecionamento para `/admin`.
-6. No celular (app instalado), saia e abra novamente: o painel deve pedir
-   biometria.
 
 ---
 
@@ -181,7 +178,6 @@ Abrir app
 | `redirect_uri_mismatch` (Google) | URI do Supabase não cadastrada no Google | Cadastre `https://<ref>.supabase.co/auth/v1/callback` |
 | Volta para o login sem sessão | URL de retorno fora da allowlist | Adicione a URL em Authentication > URL Configuration |
 | `Esta conta não tem acesso ao painel` | Conta sem `role = 'admin'` | Rode o `update` no SQL Editor |
-| Biometria não aparece no celular | Aparelho sem digital/Face ID cadastrado ou Expo Go | Configure a biometria no sistema e use build nativo |
 | Login Apple falha só no Android/web | Services ID/return URL incorretos | Revise a configuração Apple |
 
 ---
@@ -190,8 +186,7 @@ Abrir app
 
 - `src/services/auth.ts` — OAuth, callback e login da admin
 - `src/services/users.ts` — leitura/criação/atualização do perfil
-- `src/services/biometrics.ts` — suporte, preferência e desbloqueio local
-- `src/store/auth-context.tsx` — sessão, perfil, bloqueio e guards
+- `src/store/auth-context.tsx` — sessão, perfil e guards
 - `src/components/auth/AuthGate.tsx` — proteção das áreas client/admin
 - `app/auth/callback.tsx` — retorno do OAuth
 - `app/(auth)/login.tsx`, `app/(auth)/admin-login.tsx`,

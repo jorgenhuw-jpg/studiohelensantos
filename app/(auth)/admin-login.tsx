@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/brand/BrandMark';
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
@@ -12,7 +12,6 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { signInAdminWithPassword } from '@/services/auth';
-import { getBiometricLabel } from '@/services/biometrics';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
@@ -23,8 +22,6 @@ export default function AdminLoginScreen() {
     profile,
     profileError,
     isBootstrapping,
-    biometricAvailable,
-    enableBiometricUnlock,
     refreshProfile,
     signOut,
   } = useAuth();
@@ -32,18 +29,8 @@ export default function AdminLoginScreen() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [useBiometrics, setUseBiometrics] = useState(true);
-  const [biometricLabel, setBiometricLabel] = useState('biometria');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-
-    getBiometricLabel()
-      .then((label) => setBiometricLabel(label.toLowerCase()))
-      .catch(() => undefined);
-  }, []);
 
   if (isBootstrapping) {
     return <LoadingScreen brand message="Verificando sua sessão..." />;
@@ -83,10 +70,6 @@ export default function AdminLoginScreen() {
     try {
       await signInAdminWithPassword(cleanEmail, password);
 
-      if (Platform.OS !== 'web' && biometricAvailable && useBiometrics) {
-        await enableBiometricUnlock().catch(() => undefined);
-      }
-
       router.replace('/admin');
     } catch (loginError) {
       setError(getErrorMessage(loginError));
@@ -94,9 +77,6 @@ export default function AdminLoginScreen() {
       setSubmitting(false);
     }
   }
-
-  const showBiometricOption =
-    Platform.OS !== 'web' && biometricAvailable === true;
 
   return (
     <Screen scroll centered keyboardAvoiding>
@@ -143,29 +123,6 @@ export default function AdminLoginScreen() {
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
         />
-
-        {showBiometricOption ? (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: useBiometrics }}
-            onPress={() => setUseBiometrics((value) => !value)}
-            style={styles.checkboxRow}
-          >
-            <Ionicons
-              name={useBiometrics ? 'checkbox' : 'square-outline'}
-              size={22}
-              color={useBiometrics ? colors.primary : colors.textMuted}
-            />
-            <Text style={styles.checkboxLabel}>
-              Desbloquear o painel com {biometricLabel} neste aparelho
-            </Text>
-          </Pressable>
-        ) : (
-          <Text style={styles.webNote}>
-            No navegador, o acesso é sempre por e-mail e senha. A biometria é
-            usada no aplicativo instalado (Android/iOS).
-          </Text>
-        )}
 
         <Button
           title="Entrar"
@@ -215,21 +172,6 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.lg,
-  },
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  checkboxLabel: {
-    flex: 1,
-    fontSize: fontSize.sm,
-    color: colors.text,
-  },
-  webNote: {
-    fontSize: fontSize.xs,
-    lineHeight: 18,
-    color: colors.textMuted,
   },
   footer: {
     marginTop: spacing.xxl,

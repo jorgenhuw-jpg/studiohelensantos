@@ -5,19 +5,18 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
 
 > Especificação completa do produto: [`Readme.md`](./Readme.md)
 > Banco de dados (scripts SQL): [`database/README.md`](./database/README.md)
-> Autenticação (Google/Apple, admin, biometria): [`docs/auth-setup.md`](./docs/auth-setup.md)
+> Autenticação (Google/Apple, admin): [`docs/auth-setup.md`](./docs/auth-setup.md)
 > Deploy online (Vercel): [`docs/deploy.md`](./docs/deploy.md)
 
 ## Status
 
 - [x] **Etapa 1** — estrutura do projeto + esquema do banco, RLS e seed
-- [ ] **Etapa 2** — autenticação e roteamento por perfil
-  - Código, telas e guards prontos; **Google habilitado** no Supabase e
-    **publicado em produção** em https://studio-helen-santos.vercel.app
-  - Falta a validação de ponta a ponta com conta real: Redirect URLs do
-    Supabase, login social → completar cadastro → `/client`, login da admin →
-    `/admin` e biometria em aparelho físico
-    (veja `docs/auth-setup.md` e `docs/deploy.md`).
+- [x] **Etapa 2** — autenticação e roteamento por perfil
+  - Validado com conta real em produção (https://studio-helen-santos.vercel.app):
+    Redirect URLs, login Google → completar cadastro → `/client` e login da
+    administradora → `/admin`
+  - **Biometria removida** por decisão do projeto: o painel é acessado apenas
+    com e-mail e senha (veja `docs/auth-setup.md`)
 - [ ] Etapa 3 — motor de horários, cancelamento e multas
 - [ ] Etapa 4 — telas da administradora
 - [ ] Etapa 5 — telas da cliente
@@ -72,7 +71,7 @@ app/                          # rotas (expo-router)
   (auth)/
     _layout.tsx
     login.tsx                 # Google/Apple (cliente)
-    admin-login.tsx           # e-mail/senha + opção de biometria
+    admin-login.tsx           # e-mail/senha da administradora
     complete-profile.tsx      # Nome, WhatsApp, CPF e nascimento
   auth/
     callback.tsx              # retorno do OAuth
@@ -85,14 +84,14 @@ app/                          # rotas (expo-router)
 
 src/
   components/
-    auth/                     # AuthGate, BiometricLockScreen, ProfileErrorScreen
+    auth/                     # AuthGate, ProfileErrorScreen
     brand/                    # BrandMark (cabeçalho tipográfico da marca)
     ui/                       # Button, TextField, Screen, LoadingScreen,
                               # ErrorBanner, PlaceholderScreen
   constants/                  # tema (lilás/dourado) e regras de negócio
   hooks/                      # useAuth
   lib/                        # env, cliente Supabase
-  services/                   # auth (OAuth/admin), users (perfil), biometrics
+  services/                   # auth (OAuth/admin), users (perfil)
   store/                      # auth-context (sessão, perfil, guards, bloqueio)
   types/                      # tipos do banco e entidades
   utils/                      # CPF, WhatsApp, datas, erros e rotas de perfil
@@ -105,7 +104,7 @@ database/                     # SQL versionado (rodar no SQL Editor do Supabase)
   README.md
 
 docs/
-  auth-setup.md               # Google, Apple, redirects, admin e biometria
+  auth-setup.md               # Google, Apple, redirects e acesso da admin
 
 assets/                       # ícones, splash, favicon
 img/                          # logos da marca
@@ -144,11 +143,9 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 **Login da administradora**
 - `/admin-login` com e-mail e senha (Supabase Auth).
 - Contas que não sejam `role = 'admin'` são desconectadas com mensagem clara.
-- **Biometria nativa** (Face ID / impressão digital) no Android/iOS: após o
-  primeiro login, o painel é desbloqueado por biometria ao abrir o app.
-- **Fallback seguro no navegador**: sempre e-mail + senha.
-- Documentado que o desbloqueio biométrico é local (o Supabase Passkeys ainda é
-  experimental) — veja `docs/auth-setup.md`.
+- Sessão persistida com renovação automática; encerra apenas pelo botão de sair.
+- Biometria **não** faz parte desta versão (recurso removido por decisão do
+  projeto) — o painel é acessado sempre por e-mail e senha.
 
 **Roteamento por perfil**
 - `/` decide: `/login`, `/complete-profile`, `/client` ou `/admin`.
@@ -175,8 +172,4 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-1. Seguir `docs/auth-setup.md` para habilitar **Google** (e Apple, se houver
-   conta Apple Developer) e cadastrar as Redirect URLs no Supabase.
-2. Testar o fluxo real: login social → completar cadastro → abas da cliente.
-3. Confirmar a Etapa 2 para iniciarmos a **Etapa 3** (motor de horários,
-   cancelamento gratuito e multas).
+**Etapa 3** — motor de horários, cancelamento gratuito e multas.
