@@ -22,8 +22,8 @@ supabase link --project-ref ixbvejwhqfwucvqtgldy
 ## 3. Configurar os secrets da Edge Function
 
 ```powershell
-supabase secrets set VAPID_PUBLIC_KEY=BOVEb56UEK7jQZZPdRwCt7oH1K0d0_6t3nMWezTaXJibhT6xFVzYPmAj9ewT0bC3bz70pwjuzMrUKvXx_ewW-Zg
-supabase secrets set VAPID_PRIVATE_KEY=MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0h6MpYotdZNOmiS7lnUtWzqRvQKZe-EiutxD8CdVcwyhRANCAATlRG-elBCu40GWT3UcAre6B9StHdP-rd5zFns02lyYm4U-sRVc2D5gI_XsE9Gwt28-9KcI7szK1Cr18f3sFvmY
+supabase secrets set VAPID_PUBLIC_KEY=BAxToSw9HP2QseXGvl3ABN-haMVdeGMIvzKfsgqhCmLY6znBV-I7wcB_9X7Daipnb_7lgDup8N4K1sjmj5ugkpo
+supabase secrets set VAPID_PRIVATE_KEY=vAQ3VfsZSLhXEcZDsGFZuxDjlyGCwMo8fnqh-SA2dIY
 supabase secrets set VAPID_SUBJECT=mailto:contato@studiohelen.com
 supabase secrets set CRON_SECRET=um-segredo-longo-e-aleatorio
 ```
