@@ -21,7 +21,8 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
   - Motor puro em `src/utils/scheduling.ts` com **22 testes** (`npm test`)
   - `database/05_scheduling.sql`: RPC de agenda ocupada, gatilho de desfecho
     (falta/conclusão/fidelidade) e isenção de multa
-- [ ] Etapa 4 — telas da administradora
+- [x] **Etapa 4** — telas da administradora
+  - Agenda diária, serviços/fotos, configurações, clientes/anamnese
 - [ ] Etapa 5 — telas da cliente
 - [ ] Etapa 6 — notificações push + despesas
 - [ ] Etapa 7 — dashboard financeiro + PWA/deploy
@@ -195,13 +196,55 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
   conclusão e fidelidade), agindo só na primeira transição.
 - `waive_client_fine(p_client_id)` — isenção manual restrita à admin.
 
+## O que a Etapa 4 entregou
+
+**Agenda diária (`app/admin/(tabs)/index.tsx`)**
+- Navegação por dia (anterior/próximo, atalhos de -1…+3 dias e "Hoje/Amanhã").
+- Resumo do dia: atendimentos, confirmados e valor previsto.
+- Linha do tempo com barra proporcional à duração, status (Aguardando confirmação,
+  Confirmado, Concluído, Cancelado, Não compareceu) e valor.
+- Ações: Confirmar presença, Concluir (credita fidelidade), Não compareceu (gera
+  multa se ativado), Cancelar (força mesmo fora do prazo).
+- Perdão de multa por cliente, com confirmação.
+- Agendamento manual (cliente + serviços + data/horário livre + observações) e
+  bloqueio de horário (início/fim/motivo), com exclusão de bloqueio.
+
+**Serviços (`app/admin/(tabs)/services.tsx`)**
+- Listagem filtrável por categoria e inativos, com preço, duração, ciclo de
+  retorno e fotos.
+- Cadastro/edição com preço (máscara), duração (atalhos de 10 a 60 min),
+  ciclo de retorno, descrição, ativo/inativo.
+- Upload e remoção de fotos de antes e depois no bucket `service-images`,
+  com pré-visualização antes de salvar.
+- Exclusão bloqueada quando o serviço já foi usado em agendamentos
+  (orientação para desativar).
+
+**Configurações (`app/admin/settings.tsx`)**
+- Dias/horários de funcionamento com pausa por dia.
+- Intervalo de higienização e prazo de cancelamento gratuito.
+- Política de falta: ativar/desativar multa e definir valor.
+- Acesso pela engrenagem da Agenda (rota `/admin/settings`).
+
+**Clientes (`app/admin/(tabs)/clients.tsx`)**
+- Busca por nome/CPF/WhatsApp, total de multas pendentes.
+- Detalhe: dados, fidelidade, anamnese editável, histórico de agendamentos.
+- Atalho para WhatsApp e perdão de multa.
+
+**Utilitários e testes**
+- `src/utils/currency.ts`, `date.ts`, `text.ts`, `base64.ts`,
+  `settings.ts`, `service.ts`, `validation.ts`.
+- `tests/admin-utils.test.ts` — **17 testes** adicionais
+  (moeda, fuso, máscaras, anamnese de configurações, serviço e base64).
+
 ## Validação executada
 
 - `npx tsc --noEmit` sem erros.
 - `npx expo export --platform web` gerando bundle com sucesso.
 - `npx expo-doctor` sem problemas.
-- `npm test` — **22/22** testes do motor de horários passando (grade, pausa,
-  higienização, fuso, cancelamento, multa e arredondamento).
+- `npm test` — **40/40** (22 motor + 18 utilitários administrativos) passando.
+- Telas renderizadas no navegador (login, painel da administradora) sem erros
+  no console.
+- `database/05_scheduling.sql` executado no Supabase real pelo usuário.
 - Login (Google/Apple), painel da administradora e completar cadastro
   renderizados no navegador.
 - Guards testados: `/`, `/client` e `/complete-profile` sem sessão →
@@ -216,8 +259,6 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-1. **Executar `database/05_scheduling.sql`** no SQL Editor do Supabase (script
-   novo da Etapa 3 — sem ele as RPCs e o gatilho de multa não existem).
-2. Confirmar a Etapa 3 para iniciarmos a **Etapa 4** — telas da administradora
-   (agenda, serviços, despesas, clientes e dashboard), quando os preços dos
-   serviços deixam de ser R$ 0,00.
+1. Confirmar a Etapa 4 para iniciarmos a **Etapa 5** — telas da cliente
+   (home, fluxo de agendamento em 3 passos, meus agendamentos com Confirmar
+   Presença, remarcação/cancelamento, anamnese e fidelidade).
