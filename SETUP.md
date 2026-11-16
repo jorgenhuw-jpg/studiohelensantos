@@ -6,14 +6,18 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
 > Especificação completa do produto: [`Readme.md`](./Readme.md)
 > Banco de dados (scripts SQL): [`database/README.md`](./database/README.md)
 > Autenticação (Google/Apple, admin, biometria): [`docs/auth-setup.md`](./docs/auth-setup.md)
+> Deploy online (Vercel): [`docs/deploy.md`](./docs/deploy.md)
 
 ## Status
 
 - [x] **Etapa 1** — estrutura do projeto + esquema do banco, RLS e seed
-- [x] **Etapa 2** — autenticação e roteamento por perfil
-  - Código e telas prontos. Falta apenas habilitar Google/Apple no painel do
-    Supabase e testar o login social com uma conta real
-    (veja `docs/auth-setup.md`).
+- [ ] **Etapa 2** — autenticação e roteamento por perfil
+  - Código, telas e guards prontos; **Google habilitado** no Supabase e
+    **publicado em produção** em https://studio-helen-santos.vercel.app
+  - Falta a validação de ponta a ponta com conta real: Redirect URLs do
+    Supabase, login social → completar cadastro → `/client`, login da admin →
+    `/admin` e biometria em aparelho físico
+    (veja `docs/auth-setup.md` e `docs/deploy.md`).
 - [ ] Etapa 3 — motor de horários, cancelamento e multas
 - [ ] Etapa 4 — telas da administradora
 - [ ] Etapa 5 — telas da cliente
@@ -51,6 +55,12 @@ Scripts úteis:
 > O cliente Supabase é criado de forma *lazy* (`getSupabase()` em
 > `src/lib/supabase.ts`) e só exige as variáveis do `.env` quando efetivamente
 > usado. A partir da Etapa 2, login e perfil usam esse cliente.
+
+### Versão online (produção)
+
+**https://studio-helen-santos.vercel.app** — deploy na Vercel a partir de
+`npm run web:export`. Antes de usar, as Redirect URLs do Supabase precisam
+incluir esse domínio. Passo a passo em [`docs/deploy.md`](./docs/deploy.md).
 
 ## Estrutura de pastas
 
