@@ -23,7 +23,9 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
     (falta/conclusão/fidelidade) e isenção de multa
 - [x] **Etapa 4** — telas da administradora
   - Agenda diária, serviços/fotos, configurações, clientes/anamnese
-- [ ] Etapa 5 — telas da cliente
+- [x] **Etapa 5** — telas da cliente
+  - Home, fluxo de agendamento em 3 passos, meus agendamentos, anamnese e
+    fidelidade
 - [ ] Etapa 6 — notificações push + despesas
 - [ ] Etapa 7 — dashboard financeiro + PWA/deploy
 
@@ -236,12 +238,42 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 - `tests/admin-utils.test.ts` — **17 testes** adicionais
   (moeda, fuso, máscaras, anamnese de configurações, serviço e base64).
 
+## O que a Etapa 5 entregou
+
+**Home da cliente (`app/client/(tabs)/index.tsx`)**
+- Saudação, alerta de multa pendente, card do próximo agendamento.
+- Card inteligente de ciclo de retorno ("Hora de retocar").
+- Banner de instalação do PWA (web, fora do modo standalone) com captura de
+  `beforeinstallprompt`.
+- Botão "Agendar horário".
+
+**Fluxo de agendamento (`app/client/booking.tsx`)**
+- Passo 1: seleção múltipla de serviços com galeria de fotos antes/depois.
+- Passo 2: data e horários livres (grade de 10 min, sem overbooking).
+- Passo 3: resumo transparente (subtotal, duração, multa anterior, total).
+- Criação do agendamento com feedback e redirecionamento.
+
+**Meus agendamentos (`app/client/(tabs)/appointments.tsx`)**
+- Listagem com status, serviços, valor e multa incluída.
+- Confirmar presença (scheduled → confirmed).
+- Remarcar (nova data/horário livre, respeitando disponibilidade).
+- Cancelar com validação do prazo gratuito; fora do prazo, orientação para
+  falar com o salão.
+
+**Fidelidade e anamnese (`app/client/(tabs)/loyalty.tsx`)**
+- Cartão de pontos com progresso visual e total de atendimentos.
+- Ficha de anamnese editável (ácidos, gestante, alergias, observações).
+
+**Utilitários**
+- `src/utils/return-cycle.ts` + `tests/return-cycle.test.ts` (4 testes).
+
 ## Validação executada
 
 - `npx tsc --noEmit` sem erros.
 - `npx expo export --platform web` gerando bundle com sucesso.
 - `npx expo-doctor` sem problemas.
-- `npm test` — **40/40** (22 motor + 18 utilitários administrativos) passando.
+- `npm test` — **44/44** (22 motor + 18 utilitários admin + 4 ciclo de retorno)
+  passando.
 - Telas renderizadas no navegador (login, painel da administradora) sem erros
   no console.
 - `database/05_scheduling.sql` executado no Supabase real pelo usuário.
@@ -259,6 +291,6 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-1. Confirmar a Etapa 4 para iniciarmos a **Etapa 5** — telas da cliente
-   (home, fluxo de agendamento em 3 passos, meus agendamentos com Confirmar
-   Presença, remarcação/cancelamento, anamnese e fidelidade).
+1. Confirmar a Etapa 5 para iniciarmos a **Etapa 6** — notificações push
+   (Web Push + Mobile) e módulo de compras/despesas (criação, edição e
+   exclusão com filtro mensal).
