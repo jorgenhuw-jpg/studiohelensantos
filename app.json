@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Studio Helen Santos",
+    "slug": "studio-helen-santos",
+    "scheme": "studiohelen",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF7FD",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.studiohelen.santos",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use o Face ID para entrar com segurança no Studio Helen Santos."
+      }
+    },
+    "android": {
+      "package": "com.studiohelen.santos",
+      "adaptiveIcon": {
+        "backgroundColor": "#FAF7FD",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Studio Helen Santos",
+      "shortName": "Studio Helen",
+      "themeColor": "#8E6BB1",
+      "backgroundColor": "#FAF7FD"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF7FD"
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Use o Face ID para entrar com segurança no Studio Helen Santos."
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear o painel do Studio Helen Santos."
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

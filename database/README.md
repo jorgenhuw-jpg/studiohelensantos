@@ -1,0 +1,126 @@
+# Banco de dados — Studio Helen Santos
+
+Scripts SQL versionados do Supabase (PostgreSQL). Todos são **idempotentes** e podem
+ser reexecutados no SQL Editor sem duplicar tabelas, políticas ou seeds.
+
+## Ordem de execução
+
+Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta ordem:
+
+| Ordem | Arquivo | Conteúdo |
+|-------|---------|----------|
+| 1 | `01_schema.sql` | Tipos (`user_role`, `appointment_status`), 8 tabelas, índices, triggers de `updated_at`, validação de serviços, criação automática de perfil e backfill |
+| 2 | `02_rls.sql` | `is_admin()`, guardas de negócio e políticas de RLS de todas as tabelas |
+| 3 | `03_seed.sql` | Configuração inicial do salão + os 10 serviços padrão (preços em R$ 0,00) |
+| 4 | `04_storage.sql` | Bucket público `service-images` e políticas de upload (somente admin) |
+
+> Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
+> em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
+> é nativo no PostgreSQL 13+.
+
+## Passo a passo
+
+1. Crie um projeto em <https://supabase.com/dashboard>.
+2. Rode os 4 scripts na ordem acima.
+3. Crie a conta da administradora em **Authentication > Users > Add user**
+   (e-mail + senha) ou faça o primeiro login social dela pelo app.
+4. Promova a conta para admin (o trigger cria o perfil como `client`):
+
+   ```sql
+   update public.users
+   set role = 'admin'
+   where email = 'email-da-helen@exemplo.com';
+
+   select id, name, email, role from public.users;
+   ```
+
+   A guarda `users_guard_self_update` permite essa alteração no SQL Editor
+   (`auth.uid()` é nulo) e bloqueia a mesma ação quando feita por uma cliente logada.
+
+5. Copie **Project URL** e **anon public key** (Project Settings > API) para o `.env`
+   da raiz do projeto:
+
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=sua-anon-key
+   ```
+
+6. Confira o seed:
+
+   ```sql
+   select category, name, duration_minutes, price
+   from public.services
+   order by category, name;
+
+   select count(*) from public.services;      -- 10
+   select count(*) from public.salon_settings; -- 1
+   ```
+
+## Decisões de modelagem
+
+- **`users.id` espelha `auth.users.id`** (`on delete cascade`). O perfil é criado por
+  trigger (`handle_new_auth_user`) com `role = 'client'`; a promoção a admin é manual.
+- **CPF único apenas quando preenchido.** A cliente pode existir logo após o login
+  social e só depois completar o cadastro (CPF, WhatsApp, nascimento). O CPF é
+  armazenado **somente com dígitos** (`^[0-9]{11}$`); a máscara fica na interface.
+- **`salon_settings` tem linha única** (índice único em expressão constante).
+- **Multa:** `users.pending_fine_amount` é o acumulado pendente;
+  `appointments.fine_included` registra quanto foi efetivamente incluído no
+  agendamento. `total_price = services_subtotal + fine_included` é validado no banco.
+- **Anti-overbooking no banco:** constraint `appointments_no_overlap` (GiST) impede
+  dois agendamentos ativos (`scheduled`/`confirmed`) sobrepostos. Premissa: **um único
+  profissional/agenda**. Se houver atendimentos paralelos, remova a constraint e
+  trate a concorrência por profissional.
+- **Serviços do agendamento:** `service_ids` é `uuid[]`; a existência e a ausência de
+  duplicados são validadas por trigger (arrays não aceitam FK).
+- **Cliente não define dinheiro nem status na criação:** o banco recalcula subtotal,
+  multa, total e `end_time` a partir dos preços/durações cadastrados
+  (`prepare_client_appointment`). Na atualização, só pode confirmar, cancelar ou
+  remarcar (remarcação recalcula `end_time`); não altera serviços, valores nem notas.
+- **Fotos antes/depois:** bucket público para leitura, escrita restrita à admin.
+- **Anamnese e fidelidade:** um registro por cliente (`unique(client_id)`); a ficha é
+  editável e o cartão é criado automaticamente junto com o perfil. Cliente lê o
+  próprio cartão; somente a admin credita pontos.
+
+## Observações para as próximas etapas
+
+- **Etapa 3 (motor de horários):** como a cliente só enxerga os próprios agendamentos
+  (RLS), a agenda ocupada deve ser exposta por uma **RPC `security definer`** que
+  retorne apenas `start_time`/`end_time` (sem dados de outras clientes) para o cálculo
+  de horários livres no app. A constraint de sobreposição continua como última defesa.
+- **Etapa 3 (multas):** a aplicação/isenção da multa deve atualizar
+  `users.pending_fine_amount` e refletir em `fine_included`/`total_price` do próximo
+  agendamento; o banco já impede a cliente de mexer nesses campos.
+- **Etapa 6 (notificações):** serão necessárias tabelas/rotinas de push e uma Edge
+  Function agendada; não fazem parte da Etapa 1.
+- **`working_days`:** JSON no formato
+  `{ "monday": { "enabled": boolean, "open": "HH:MM", "close": "HH:MM", "break_start": "HH:MM" | null, "break_end": "HH:MM" | null }, ... }`.
+  Tipagem em `src/types/database.ts` (`WorkingDays`).
+
+## Reset (ambiente de desenvolvimento)
+
+Para recomeçar do zero em um projeto de teste:
+
+```sql
+drop table if exists public.loyalty_cards cascade;
+drop table if exists public.anamnesis cascade;
+drop table if exists public.blocked_slots cascade;
+drop table if exists public.expenses cascade;
+drop table if exists public.appointments cascade;
+drop table if exists public.salon_settings cascade;
+drop table if exists public.services cascade;
+drop table if exists public.users cascade;
+
+drop function if exists public.handle_new_auth_user() cascade;
+drop function if exists public.assert_appointment_services() cascade;
+drop function if exists public.prepare_client_appointment() cascade;
+drop function if exists public.guard_client_appointment_update() cascade;
+drop function if exists public.guard_user_self_update() cascade;
+drop function if exists public.set_updated_at() cascade;
+drop function if exists public.is_admin() cascade;
+
+drop type if exists public.appointment_status;
+drop type if exists public.user_role;
+```
+
+Depois, rode novamente `01` → `02` → `03` → `04`.

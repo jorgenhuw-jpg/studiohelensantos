@@ -1,0 +1,67 @@
+import type {
+  AppointmentStatus,
+  ExpenseCategory,
+  ServiceCategory,
+  UserRole,
+} from '@/types/database';
+
+export const SERVICE_CATEGORIES: readonly ServiceCategory[] = [
+  'Depilação',
+  'Sobrancelhas',
+] as const;
+
+export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
+  'Insumos',
+  'Aluguel',
+  'Equipamentos',
+  'Descartáveis',
+  'Outros',
+] as const;
+
+export const USER_ROLES: readonly UserRole[] = ['client', 'admin'] as const;
+
+export const APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
+  'scheduled',
+  'confirmed',
+  'completed',
+  'canceled',
+  'no_show',
+] as const;
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  scheduled: 'Aguardando confirmação',
+  confirmed: 'Confirmado',
+  completed: 'Concluído',
+  canceled: 'Cancelado',
+  no_show: 'Não compareceu',
+};
+
+/** Granularidade da grade de horários (passo 2 do agendamento). */
+export const SLOT_INTERVAL_MINUTES = 10;
+
+/** Durações rápidas oferecidas no cadastro de serviços (atalhos da Etapa 4). */
+export const SERVICE_DURATION_SHORTCUTS = [10, 20, 30, 40, 50, 60] as const;
+
+/** Quantos dias à frente a cliente pode agendar. */
+export const BOOKING_WINDOW_DAYS = 60;
+
+/** Fuso horário de referência do salão. */
+export const SALON_TIMEZONE = 'America/Sao_Paulo';
+
+/** Pontos creditados no cartão fidelidade ao concluir um atendimento. */
+export const LOYALTY_POINTS_PER_COMPLETED_VISIT = 1;
+
+/** Estados do agendamento que ocupam a agenda (bloqueiam overbooking). */
+export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
+  'scheduled',
+  'confirmed',
+] as const;
+
+export const PAYMENT_METHODS = [
+  'Pix',
+  'Dinheiro',
+  'Cartão de débito',
+  'Cartão de crédito',
+  'Transferência',
+  'Outro',
+] as const;

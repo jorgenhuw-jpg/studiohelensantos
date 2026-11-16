@@ -1,0 +1,159 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useState, type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
+
+import { colors, fontSize, radius, spacing } from '@/constants/theme';
+
+interface TextFieldProps extends Omit<TextInputProps, 'style'> {
+  label: string;
+  error?: string | null;
+  hint?: string;
+  leftIcon?: keyof typeof Ionicons.glyphMap;
+  rightAccessory?: ReactNode;
+  containerStyle?: StyleProp<ViewStyle>;
+  required?: boolean;
+}
+
+export function TextField({
+  label,
+  error,
+  hint,
+  leftIcon,
+  rightAccessory,
+  containerStyle,
+  required = false,
+  secureTextEntry,
+  onFocus,
+  onBlur,
+  editable = true,
+  ...inputProps
+}: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+
+  const isSecure = Boolean(secureTextEntry);
+  const showSecureToggle = isSecure;
+  const hasError = Boolean(error);
+
+  return (
+    <View style={[styles.container, containerStyle]}>
+      <Text style={styles.label}>
+        {label}
+        {required ? <Text style={styles.required}> *</Text> : null}
+      </Text>
+
+      <View
+        style={[
+          styles.field,
+          focused && styles.fieldFocused,
+          hasError && styles.fieldError,
+          !editable && styles.fieldDisabled,
+        ]}
+      >
+        {leftIcon ? (
+          <Ionicons
+            name={leftIcon}
+            size={18}
+            color={focused ? colors.primary : colors.textMuted}
+          />
+        ) : null}
+
+        <TextInput
+          {...inputProps}
+          editable={editable}
+          secureTextEntry={isSecure && !revealed}
+          placeholderTextColor={colors.textMuted}
+          style={styles.input}
+          onFocus={(event) => {
+            setFocused(true);
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            onBlur?.(event);
+          }}
+        />
+
+        {showSecureToggle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Ocultar senha' : 'Mostrar senha'}
+            hitSlop={8}
+            onPress={() => setRevealed((value) => !value)}
+          >
+            <Ionicons
+              name={revealed ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={colors.textMuted}
+            />
+          </Pressable>
+        ) : (
+          rightAccessory
+        )}
+      </View>
+
+      {error ? (
+        <Text style={styles.error}>{error}</Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: spacing.xs,
+  },
+  label: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  required: {
+    color: colors.danger,
+  },
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  fieldFocused: {
+    borderColor: colors.primary,
+  },
+  fieldError: {
+    borderColor: colors.danger,
+  },
+  fieldDisabled: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    fontSize: fontSize.md,
+    color: colors.text,
+  },
+  hint: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  error: {
+    fontSize: fontSize.xs,
+    color: colors.danger,
+  },
+});

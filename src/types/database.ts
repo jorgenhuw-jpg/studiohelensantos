@@ -1,0 +1,430 @@
+/**
+ * Tipagem do banco Supabase (Etapa 1).
+ *
+ * Espelha exatamente o esquema criado em `database/01_schema.sql`.
+ * Quando o projeto Supabase estiver criado, estes tipos podem ser regerados com:
+ *   npx supabase gen types typescript --project-id <PROJECT_ID> > src/types/database.ts
+ * (mantendo o alias `Database` exportado).
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export interface Database {
+  public: {
+    Tables: {
+      users: {
+        Row: {
+          id: string;
+          name: string;
+          email: string;
+          role: Database['public']['Enums']['user_role'];
+          whatsapp: string | null;
+          cpf: string | null;
+          birth_date: string | null;
+          pending_fine_amount: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          name?: string;
+          email: string;
+          role?: Database['public']['Enums']['user_role'];
+          whatsapp?: string | null;
+          cpf?: string | null;
+          birth_date?: string | null;
+          pending_fine_amount?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          email?: string;
+          role?: Database['public']['Enums']['user_role'];
+          whatsapp?: string | null;
+          cpf?: string | null;
+          birth_date?: string | null;
+          pending_fine_amount?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      services: {
+        Row: {
+          id: string;
+          name: string;
+          category: string;
+          description: string | null;
+          price: number;
+          duration_minutes: number;
+          return_cycle_days: number | null;
+          before_after_images: string[];
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          category: string;
+          description?: string | null;
+          price?: number;
+          duration_minutes: number;
+          return_cycle_days?: number | null;
+          before_after_images?: string[];
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          category?: string;
+          description?: string | null;
+          price?: number;
+          duration_minutes?: number;
+          return_cycle_days?: number | null;
+          before_after_images?: string[];
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      salon_settings: {
+        Row: {
+          id: string;
+          working_days: Json;
+          cleaning_interval_minutes: number;
+          cancellation_free_hours: number;
+          no_show_fine_enabled: boolean;
+          no_show_fine_amount: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          working_days?: Json;
+          cleaning_interval_minutes?: number;
+          cancellation_free_hours?: number;
+          no_show_fine_enabled?: boolean;
+          no_show_fine_amount?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          working_days?: Json;
+          cleaning_interval_minutes?: number;
+          cancellation_free_hours?: number;
+          no_show_fine_enabled?: boolean;
+          no_show_fine_amount?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      appointments: {
+        Row: {
+          id: string;
+          client_id: string;
+          service_ids: string[];
+          services_subtotal: number;
+          fine_included: number;
+          total_price: number;
+          start_time: string;
+          end_time: string;
+          status: Database['public']['Enums']['appointment_status'];
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          service_ids?: string[];
+          services_subtotal?: number;
+          fine_included?: number;
+          total_price?: number;
+          start_time: string;
+          end_time: string;
+          status?: Database['public']['Enums']['appointment_status'];
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          service_ids?: string[];
+          services_subtotal?: number;
+          fine_included?: number;
+          total_price?: number;
+          start_time?: string;
+          end_time?: string;
+          status?: Database['public']['Enums']['appointment_status'];
+          notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'appointments_client_id_fkey';
+            columns: ['client_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      expenses: {
+        Row: {
+          id: string;
+          admin_id: string;
+          description: string;
+          category: string;
+          amount: number;
+          expense_date: string;
+          payment_method: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          admin_id: string;
+          description: string;
+          category: string;
+          amount: number;
+          expense_date?: string;
+          payment_method?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          admin_id?: string;
+          description?: string;
+          category?: string;
+          amount?: number;
+          expense_date?: string;
+          payment_method?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'expenses_admin_id_fkey';
+            columns: ['admin_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      blocked_slots: {
+        Row: {
+          id: string;
+          start_time: string;
+          end_time: string;
+          reason: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          start_time: string;
+          end_time: string;
+          reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          start_time?: string;
+          end_time?: string;
+          reason?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      anamnesis: {
+        Row: {
+          id: string;
+          client_id: string;
+          uses_acids: boolean;
+          allergies: string | null;
+          is_pregnant: boolean;
+          skin_observations: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          uses_acids?: boolean;
+          allergies?: string | null;
+          is_pregnant?: boolean;
+          skin_observations?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          uses_acids?: boolean;
+          allergies?: string | null;
+          is_pregnant?: boolean;
+          skin_observations?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'anamnesis_client_id_fkey';
+            columns: ['client_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      loyalty_cards: {
+        Row: {
+          id: string;
+          client_id: string;
+          points: number;
+          total_completed: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          points?: number;
+          total_completed?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          points?: number;
+          total_completed?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'loyalty_cards_client_id_fkey';
+            columns: ['client_id'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      is_admin: {
+        Args: never;
+        Returns: boolean;
+      };
+    };
+    Enums: {
+      user_role: 'client' | 'admin';
+      appointment_status:
+        | 'scheduled'
+        | 'confirmed'
+        | 'completed'
+        | 'canceled'
+        | 'no_show';
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+}
+
+/* ---------- Aliases de conveniência para o restante do app ---------- */
+
+type PublicSchema = Database['public'];
+type Tables = PublicSchema['Tables'];
+
+export type UserRole = PublicSchema['Enums']['user_role'];
+export type AppointmentStatus = PublicSchema['Enums']['appointment_status'];
+
+export type User = Tables['users']['Row'];
+export type UserInsert = Tables['users']['Insert'];
+export type UserUpdate = Tables['users']['Update'];
+
+export type Service = Tables['services']['Row'];
+export type ServiceInsert = Tables['services']['Insert'];
+export type ServiceUpdate = Tables['services']['Update'];
+
+export type SalonSettings = Tables['salon_settings']['Row'];
+export type SalonSettingsUpdate = Tables['salon_settings']['Update'];
+
+export type Appointment = Tables['appointments']['Row'];
+export type AppointmentInsert = Tables['appointments']['Insert'];
+export type AppointmentUpdate = Tables['appointments']['Update'];
+
+export type Expense = Tables['expenses']['Row'];
+export type ExpenseInsert = Tables['expenses']['Insert'];
+export type ExpenseUpdate = Tables['expenses']['Update'];
+
+export type BlockedSlot = Tables['blocked_slots']['Row'];
+export type BlockedSlotInsert = Tables['blocked_slots']['Insert'];
+export type BlockedSlotUpdate = Tables['blocked_slots']['Update'];
+
+export type Anamnesis = Tables['anamnesis']['Row'];
+export type AnamnesisInsert = Tables['anamnesis']['Insert'];
+export type AnamnesisUpdate = Tables['anamnesis']['Update'];
+
+export type LoyaltyCard = Tables['loyalty_cards']['Row'];
+export type LoyaltyCardUpdate = Tables['loyalty_cards']['Update'];
+
+/* ---------- Categorias (colunas text + CHECK no banco) ---------- */
+
+export type ServiceCategory = 'Depilação' | 'Sobrancelhas';
+
+export type ExpenseCategory =
+  | 'Insumos'
+  | 'Aluguel'
+  | 'Equipamentos'
+  | 'Descartáveis'
+  | 'Outros';
+
+/* ---------- Estrutura de `salon_settings.working_days` ---------- */
+
+export type WeekDay =
+  | 'monday'
+  | 'tuesday'
+  | 'wednesday'
+  | 'thursday'
+  | 'friday'
+  | 'saturday'
+  | 'sunday';
+
+export interface WorkingDay {
+  enabled: boolean;
+  /** Formato "HH:MM" (24h). */
+  open: string;
+  /** Formato "HH:MM" (24h). */
+  close: string;
+  break_start: string | null;
+  break_end: string | null;
+}
+
+export type WorkingDays = Record<WeekDay, WorkingDay>;
