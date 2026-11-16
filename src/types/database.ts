@@ -341,6 +341,16 @@ export interface Database {
         Args: never;
         Returns: boolean;
       };
+      /** Agenda ocupada (somente horários) — database/05_scheduling.sql */
+      get_busy_intervals: {
+        Args: { p_from: string; p_to: string };
+        Returns: { starts_at: string; ends_at: string; kind: string }[];
+      };
+      /** Isenção manual de multa (admin) — database/05_scheduling.sql */
+      waive_client_fine: {
+        Args: { p_client_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       user_role: 'client' | 'admin';

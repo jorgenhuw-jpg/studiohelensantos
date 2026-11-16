@@ -17,7 +17,10 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
     administradora → `/admin`
   - **Biometria removida** por decisão do projeto: o painel é acessado apenas
     com e-mail e senha (veja `docs/auth-setup.md`)
-- [ ] Etapa 3 — motor de horários, cancelamento e multas
+- [x] **Etapa 3** — motor de horários, cancelamento e multas
+  - Motor puro em `src/utils/scheduling.ts` com **22 testes** (`npm test`)
+  - `database/05_scheduling.sql`: RPC de agenda ocupada, gatilho de desfecho
+    (falta/conclusão/fidelidade) e isenção de multa
 - [ ] Etapa 4 — telas da administradora
 - [ ] Etapa 5 — telas da cliente
 - [ ] Etapa 6 — notificações push + despesas
@@ -49,6 +52,7 @@ Scripts úteis:
 | `npm run web` | Expo Web (PWA em modo dev) |
 | `npm start` | Servidor Expo + QR code |
 | `npm run typecheck` | TypeScript sem emitir arquivos |
+| `npm test` | Testes do motor de horários (`tsx --test`) |
 | `npm run web:export` | Gera build web de produção em `dist/` |
 
 > O cliente Supabase é criado de forma *lazy* (`getSupabase()` em
@@ -65,7 +69,7 @@ incluir esse domínio. Passo a passo em [`docs/deploy.md`](./docs/deploy.md).
 
 ```
 app/                          # rotas (expo-router)
-  _layout.tsx                 # AuthProvider + bloqueio biométrico + Stack
+  _layout.tsx                 # AuthProvider + Stack
   index.tsx                   # decide login / completar cadastro / client / admin
   +not-found.tsx
   (auth)/
@@ -91,20 +95,24 @@ src/
   constants/                  # tema (lilás/dourado) e regras de negócio
   hooks/                      # useAuth
   lib/                        # env, cliente Supabase
-  services/                   # auth (OAuth/admin), users (perfil)
-  store/                      # auth-context (sessão, perfil, guards, bloqueio)
+  services/                   # auth (OAuth/admin), users (perfil), scheduling
+  store/                      # auth-context (sessão, perfil e guards)
   types/                      # tipos do banco e entidades
-  utils/                      # CPF, WhatsApp, datas, erros e rotas de perfil
+  utils/                      # CPF, WhatsApp, datas, erros, rotas e motor de horários
 
 database/                     # SQL versionado (rodar no SQL Editor do Supabase)
   01_schema.sql
   02_rls.sql
   03_seed.sql
   04_storage.sql
+  05_scheduling.sql
   README.md
+
+tests/                        # testes automatizados do motor (npm test)
 
 docs/
   auth-setup.md               # Google, Apple, redirects e acesso da admin
+  deploy.md                   # Vercel, variáveis e Redirect URLs
 
 assets/                       # ícones, splash, favicon
 img/                          # logos da marca
@@ -153,11 +161,47 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
   (role admin), redirecionando para a área correta quando necessário.
 - Abas provisórias das duas áreas (conteúdo de negócio nas Etapas 4/5/6/7).
 
+## O que a Etapa 3 entregou
+
+**Motor de horários (sem telas, conforme a especificação)**
+- `src/utils/scheduling.ts` — funções puras: grade de horários, fuso do salão,
+  prazo de cancelamento e resumo de preços/duração/multa.
+- `src/services/scheduling.ts` — camada Supabase: configuração do salão, agenda
+  ocupada, horários livres, criação/cancelamento/conclusão de agendamento,
+  falta e isenção de multa.
+
+**Regras implementadas**
+- Grade de **10 em 10 min** entre abertura e fechamento, respeitando pausa,
+  duração dos serviços, `cleaning_interval_minutes`, bloqueios e o que já está
+  agendado (sem overbooking).
+- Serviço + higienização precisam caber antes do fechamento
+  (`último início = fechamento − duração − limpeza`).
+- Agendamentos no mesmo dia escondem horários passados.
+- **Cancelamento gratuito** até `cancellation_free_hours` de antecedência.
+  Fora do prazo a cliente é bloqueada com orientação para falar com o salão;
+  a administradora pode cancelar manualmente (`asAdmin`).
+- **Multa somente por falta:** `no_show` soma `no_show_fine_amount` (se
+  `no_show_fine_enabled`) ao acumulado da cliente; o próximo agendamento já
+  nasce com o valor em `fine_included`/`total_price`.
+- **Conclusão** credita 1 ponto de fidelidade e abate a multa incluída.
+  A administradora pode **perdoar a multa** (`waive_client_fine`).
+- **Fuso fixo do salão** (`SALON_UTC_OFFSET_MINUTES = -180`), já que o Brasil
+  não usa horário de verão, evitando divergência entre app e banco.
+
+**Banco (`database/05_scheduling.sql`)**
+- `get_busy_intervals(p_from, p_to)` — RPC `security definer` que devolve só
+  horários ocupados (`appointment`/`blocked`), sem dados de outras clientes.
+- `apply_appointment_outcome` — gatilho de desfecho do agendamento (falta,
+  conclusão e fidelidade), agindo só na primeira transição.
+- `waive_client_fine(p_client_id)` — isenção manual restrita à admin.
+
 ## Validação executada
 
 - `npx tsc --noEmit` sem erros.
 - `npx expo export --platform web` gerando bundle com sucesso.
 - `npx expo-doctor` sem problemas.
+- `npm test` — **22/22** testes do motor de horários passando (grade, pausa,
+  higienização, fuso, cancelamento, multa e arredondamento).
 - Login (Google/Apple), painel da administradora e completar cadastro
   renderizados no navegador.
 - Guards testados: `/`, `/client` e `/complete-profile` sem sessão →
@@ -172,4 +216,8 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## Próximo passo
 
-**Etapa 3** — motor de horários, cancelamento gratuito e multas.
+1. **Executar `database/05_scheduling.sql`** no SQL Editor do Supabase (script
+   novo da Etapa 3 — sem ele as RPCs e o gatilho de multa não existem).
+2. Confirmar a Etapa 3 para iniciarmos a **Etapa 4** — telas da administradora
+   (agenda, serviços, despesas, clientes e dashboard), quando os preços dos
+   serviços deixam de ser R$ 0,00.

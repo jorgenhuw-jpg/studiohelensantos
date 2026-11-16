@@ -48,6 +48,12 @@ export const BOOKING_WINDOW_DAYS = 60;
 /** Fuso horário de referência do salão. */
 export const SALON_TIMEZONE = 'America/Sao_Paulo';
 
+/**
+ * Deslocamento fixo do fuso do salão em relação a UTC, em minutos.
+ * O Brasil não usa horário de verão desde 2019, então o valor é constante.
+ */
+export const SALON_UTC_OFFSET_MINUTES = -180;
+
 /** Pontos creditados no cartão fidelidade ao concluir um atendimento. */
 export const LOYALTY_POINTS_PER_COMPLETED_VISIT = 1;
 

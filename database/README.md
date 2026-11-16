@@ -13,6 +13,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 2 | `02_rls.sql` | `is_admin()`, guardas de negócio e políticas de RLS de todas as tabelas |
 | 3 | `03_seed.sql` | Configuração inicial do salão + os 10 serviços padrão (preços em R$ 0,00) |
 | 4 | `04_storage.sql` | Bucket público `service-images` e políticas de upload (somente admin) |
+| 5 | `05_scheduling.sql` | RPC `get_busy_intervals` (agenda ocupada sem expor clientes), gatilho `apply_appointment_outcome` (falta/conclusão + fidelidade) e RPC `waive_client_fine` (isenção de multa pela admin) |
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
@@ -21,7 +22,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os 4 scripts na ordem acima.
+2. Rode os 5 scripts na ordem acima.
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -67,6 +68,20 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 - **Multa:** `users.pending_fine_amount` é o acumulado pendente;
   `appointments.fine_included` registra quanto foi efetivamente incluído no
   agendamento. `total_price = services_subtotal + fine_included` é validado no banco.
+- **Desfecho do agendamento (Etapa 3):** o gatilho `apply_appointment_outcome` só age
+  na primeira saída de `scheduled`/`confirmed`. `no_show` soma
+  `no_show_fine_amount` à cliente quando `no_show_fine_enabled`; `completed` credita
+  1 ponto no cartão de fidelidade e abate do acumulado o `fine_included` do
+  agendamento; `canceled` não mexe na multa (multa só nasce de falta).
+- **Cancelamento (Etapa 3):** o prazo de `cancellation_free_hours` é aplicado no app
+  (`src/utils/scheduling.ts`). Fora do prazo a cliente é orientada a falar com o
+  salão; a administradora pode cancelar manualmente. Não existe multa por
+  cancelamento tardio — somente por falta.
+- **Agenda ocupada:** a RLS só deixa a cliente ler os próprios agendamentos, então a
+  RPC `get_busy_intervals(p_from, p_to)` (`security definer`) devolve apenas
+  `starts_at` / `ends_at` / `kind` (`appointment` ou `blocked`). É o que alimenta o
+  cálculo de horários livres. A constraint `appointments_no_overlap` continua como
+  última defesa contra overbooking.
 - **Anti-overbooking no banco:** constraint `appointments_no_overlap` (GiST) impede
   dois agendamentos ativos (`scheduled`/`confirmed`) sobrepostos. Premissa: **um único
   profissional/agenda**. Se houver atendimentos paralelos, remova a constraint e
@@ -84,13 +99,6 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 
 ## Observações para as próximas etapas
 
-- **Etapa 3 (motor de horários):** como a cliente só enxerga os próprios agendamentos
-  (RLS), a agenda ocupada deve ser exposta por uma **RPC `security definer`** que
-  retorne apenas `start_time`/`end_time` (sem dados de outras clientes) para o cálculo
-  de horários livres no app. A constraint de sobreposição continua como última defesa.
-- **Etapa 3 (multas):** a aplicação/isenção da multa deve atualizar
-  `users.pending_fine_amount` e refletir em `fine_included`/`total_price` do próximo
-  agendamento; o banco já impede a cliente de mexer nesses campos.
 - **Etapa 6 (notificações):** serão necessárias tabelas/rotinas de push e uma Edge
   Function agendada; não fazem parte da Etapa 1.
 - **`working_days`:** JSON no formato
@@ -118,9 +126,12 @@ drop function if exists public.guard_client_appointment_update() cascade;
 drop function if exists public.guard_user_self_update() cascade;
 drop function if exists public.set_updated_at() cascade;
 drop function if exists public.is_admin() cascade;
+drop function if exists public.get_busy_intervals(timestamptz, timestamptz) cascade;
+drop function if exists public.apply_appointment_outcome() cascade;
+drop function if exists public.waive_client_fine(uuid) cascade;
 
 drop type if exists public.appointment_status;
 drop type if exists public.user_role;
 ```
 
-Depois, rode novamente `01` → `02` → `03` → `04`.
+Depois, rode novamente `01` → `02` → `03` → `04` → `05`.
