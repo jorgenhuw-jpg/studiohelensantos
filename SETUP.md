@@ -336,10 +336,10 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
   bloqueio de escalada de privilégio, recálculo de valores/duração, multa
   automática, anti-overbooking e serviço inativo oculto.
 
-## Próximo passo
+## Pendências de backend
 
-Todas as 7 etapas de tela foram concluídas. Pendências de backend/infra:
-1. Rodar `database/06_push.sql` no Supabase (tabela de inscrições push).
-2. Criar a Edge Function agendada (cron) que envia os lembretes 24h/2h antes
-   (usa a chave privada VAPID guardada em Secrets).
-3. (Opcional) Configurar login Apple (requer conta Apple Developer).
+1. Rodar `database/06_push.sql` (já feito) e `database/07_push_cron.sql` no
+   Supabase.
+2. Seguir `docs/push-setup.md` para publicar a Edge Function `send-reminders`
+   e agendar o cron.
+3. (Opcional, em standby) Login Apple — requer conta Apple Developer.

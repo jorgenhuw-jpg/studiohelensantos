@@ -15,6 +15,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 4 | `04_storage.sql` | Bucket público `service-images` e políticas de upload (somente admin) |
 | 5 | `05_scheduling.sql` | RPC `get_busy_intervals` (agenda ocupada sem expor clientes), gatilho `apply_appointment_outcome` (falta/conclusão + fidelidade) e RPC `waive_client_fine` (isenção de multa pela admin) |
 | 6 | `06_push.sql` | Tabela `push_subscriptions` (Web Push) com RLS por usuário |
+| 7 | `07_push_cron.sql` | Colunas de lembrete em `appointments`, extensões pg_cron/pg_net e agendamento da Edge Function |
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
@@ -23,7 +24,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os 6 scripts na ordem acima.
+2. Rode os 7 scripts na ordem acima.
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -136,4 +137,4 @@ drop type if exists public.appointment_status;
 drop type if exists public.user_role;
 ```
 
-Depois, rode novamente `01` → `02` → `03` → `04` → `05` → `06`.
+Depois, rode novamente `01` → `02` → `03` → `04` → `05` → `06` → `07`.
