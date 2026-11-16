@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
@@ -8,9 +8,65 @@ import { useAuth } from '@/store/auth-context';
 import { formatCpf } from '@/utils/cpf';
 import { isoToBirthDateInput } from '@/utils/date';
 import { formatWhatsapp } from '@/utils/phone';
+import { isPushSupported, requestPushPermission } from '@/utils/push';
+import { registerServiceWorker, subscribeToPush, savePushSubscription, removePushSubscription, getMyPushSubscriptions } from '@/services/push';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function ClientProfileScreen() {
   const { profile, signOut } = useAuth();
+
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isPushSupported()) return;
+
+    void getMyPushSubscriptions().then((count) => setPushEnabled(count > 0));
+  }, []);
+
+  async function handleTogglePush(value: boolean) {
+    if (pushLoading) return;
+    setPushLoading(true);
+
+    try {
+      if (!value) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) {
+          await removePushSubscription(subscription.endpoint);
+          await subscription.unsubscribe();
+        }
+        setPushEnabled(false);
+        return;
+      }
+
+      const permission = await requestPushPermission();
+      if (permission !== 'granted') {
+        setPushEnabled(false);
+        return;
+      }
+
+      const registration = await registerServiceWorker();
+      if (!registration) {
+        setPushEnabled(false);
+        return;
+      }
+
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: (await import('@/utils/push')).urlBase64ToUint8Array(
+          (await import('@/utils/push')).getVapidPublicKey(),
+        ) as unknown as BufferSource,
+      });
+
+      await savePushSubscription(subscription.toJSON());
+      setPushEnabled(true);
+    } catch {
+      setPushEnabled(false);
+    } finally {
+      setPushLoading(false);
+    }
+  }
 
   const rows = [
     { label: 'Nome completo', value: profile?.name ?? '—', icon: 'person-outline' as const },
@@ -58,6 +114,34 @@ export default function ClientProfileScreen() {
           </View>
         ))}
       </View>
+
+      {isPushSupported() ? (
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <Ionicons name="notifications-outline" size={18} color={colors.primary} />
+            <View style={styles.rowContent}>
+              <Text style={styles.rowLabel}>Notificações</Text>
+              <Text style={styles.rowValue}>
+                {pushEnabled ? 'Ativadas neste navegador' : 'Desativadas'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: pushEnabled }}
+              onPress={() => void handleTogglePush(!pushEnabled)}
+              disabled={pushLoading}
+              style={styles.toggle}
+            >
+              <Text style={[styles.toggleText, pushEnabled && styles.toggleTextActive]}>
+                {pushLoading ? '...' : pushEnabled ? 'ON' : 'OFF'}
+              </Text>
+            </Pressable>
+          </View>
+          <Text style={styles.pushHint}>
+            Receba lembretes dos seus agendamentos neste navegador.
+          </Text>
+        </View>
+      ) : null}
 
       <Button
         title="Sair da conta"
@@ -129,5 +213,24 @@ const styles = StyleSheet.create({
   },
   signOut: {
     marginTop: spacing.xxl,
+  },
+  pushHint: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+    lineHeight: 16,
+  },
+  toggle: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+  },
+  toggleText: {
+    fontSize: fontSize.xs,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  toggleTextActive: {
+    color: colors.success,
   },
 });

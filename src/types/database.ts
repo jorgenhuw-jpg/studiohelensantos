@@ -332,6 +332,47 @@ export interface Database {
           },
         ];
       };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          user_agent?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          user_agent?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_subscriptions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -404,6 +445,9 @@ export type AnamnesisUpdate = Tables['anamnesis']['Update'];
 
 export type LoyaltyCard = Tables['loyalty_cards']['Row'];
 export type LoyaltyCardUpdate = Tables['loyalty_cards']['Update'];
+
+export type PushSubscription = Tables['push_subscriptions']['Row'];
+export type PushSubscriptionInsert = Tables['push_subscriptions']['Insert'];
 
 /* ---------- Categorias (colunas text + CHECK no banco) ---------- */
 
