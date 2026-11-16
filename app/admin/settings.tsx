@@ -1,0 +1,353 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { Screen } from '@/components/ui/Screen';
+import { SwitchRow } from '@/components/ui/SwitchRow';
+import { TextField } from '@/components/ui/TextField';
+import { colors, fontSize, radius, spacing } from '@/constants/theme';
+import { WEEK_DAYS, WEEK_DAY_LABELS } from '@/constants/business';
+import { getSalonSettings } from '@/services/scheduling';
+import { saveSalonSettings } from '@/services/settings';
+import {
+  buildSalonSettingsPayload,
+  toSalonSettingsDraft,
+  type SalonSettingsDraft,
+  validateWorkingDay,
+} from '@/utils/settings';
+import { formatCurrencyInput } from '@/utils/currency';
+import { formatTimeInput } from '@/utils/date';
+import { FormValidationError } from '@/utils/validation';
+import { getErrorMessage } from '@/utils/errors';
+import type { Json, WeekDay } from '@/types/database';
+
+export default function AdminSettingsScreen() {
+  const router = useRouter();
+  const [draft, setDraft] = useState<SalonSettingsDraft | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const settings = await getSalonSettings();
+      setDraft(toSalonSettingsDraft(settings));
+    } catch (loadError) {
+      setError(getErrorMessage(loadError));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  useEffect(() => {
+    if (!success) return;
+    const timeout = setTimeout(() => setSuccess(null), 3000);
+    return () => clearTimeout(timeout);
+  }, [success]);
+
+  function updateDay(day: WeekDay, patch: Partial<SalonSettingsDraft['workingDays'][WeekDay]>) {
+    setDraft((current) => {
+      if (!current) return current;
+      return {
+        ...current,
+        workingDays: {
+          ...current.workingDays,
+          [day]: { ...current.workingDays[day], ...patch },
+        },
+      };
+    });
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[`workingDays.${day}`];
+      return next;
+    });
+  }
+
+  async function handleSave() {
+    if (saving || !draft) return;
+
+    setFieldErrors({});
+    setError(null);
+
+    try {
+      const payload = buildSalonSettingsPayload(draft);
+      await saveSalonSettings({
+        ...payload,
+        working_days: payload.working_days as unknown as Json,
+      });
+      setSuccess('Configurações salvas.');
+    } catch (saveError) {
+      if (saveError instanceof FormValidationError) {
+        setFieldErrors({ [saveError.field]: saveError.message });
+        return;
+      }
+      setError(getErrorMessage(saveError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !draft) {
+    return (
+      <Screen scroll>
+        <AdminHeader
+          title="Configurações"
+          subtitle="Carregando..."
+          right={
+            <HeaderIconButton
+              icon="arrow-back-outline"
+              accessibilityLabel="Voltar"
+              onPress={() => router.back()}
+            />
+          }
+        />
+        {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen scroll>
+      <AdminHeader
+        title="Configurações"
+        subtitle="Horários, higienização, cancelamento e política de falta."
+        right={
+          <HeaderIconButton
+            icon="arrow-back-outline"
+            accessibilityLabel="Voltar"
+            onPress={() => router.back()}
+          />
+        }
+      />
+
+      {success ? <ErrorBanner message={success} tone="info" /> : null}
+      {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Horário de funcionamento</Text>
+        <Text style={styles.cardDescription}>
+          Ative os dias de atendimento e defina abertura, fechamento e pausa.
+        </Text>
+
+        <View style={styles.days}>
+          {WEEK_DAYS.map((day) => {
+            const dayDraft = draft.workingDays[day];
+            const dayError = fieldErrors[`workingDays.${day}`];
+
+            return (
+              <View key={day} style={styles.dayBlock}>
+                <SwitchRow
+                  label={WEEK_DAY_LABELS[day]}
+                  value={dayDraft.enabled}
+                  onValueChange={(value) => updateDay(day, { enabled: value })}
+                />
+
+                {dayDraft.enabled ? (
+                  <View style={styles.dayFields}>
+                    <View style={styles.timeRow}>
+                      <View style={styles.timeField}>
+                        <TextField
+                          label="Abre"
+                          value={dayDraft.open}
+                          onChangeText={(value) =>
+                            updateDay(day, { open: formatTimeInput(value) })
+                          }
+                          placeholder="09:00"
+                          keyboardType="number-pad"
+                          maxLength={5}
+                        />
+                      </View>
+                      <View style={styles.timeField}>
+                        <TextField
+                          label="Fecha"
+                          value={dayDraft.close}
+                          onChangeText={(value) =>
+                            updateDay(day, { close: formatTimeInput(value) })
+                          }
+                          placeholder="19:00"
+                          keyboardType="number-pad"
+                          maxLength={5}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.timeRow}>
+                      <View style={styles.timeField}>
+                        <TextField
+                          label="Pausa início"
+                          value={dayDraft.break_start}
+                          onChangeText={(value) =>
+                            updateDay(day, { break_start: formatTimeInput(value) })
+                          }
+                          placeholder="12:00"
+                          keyboardType="number-pad"
+                          maxLength={5}
+                        />
+                      </View>
+                      <View style={styles.timeField}>
+                        <TextField
+                          label="Pausa fim"
+                          value={dayDraft.break_end}
+                          onChangeText={(value) =>
+                            updateDay(day, { break_end: formatTimeInput(value) })
+                          }
+                          placeholder="13:00"
+                          keyboardType="number-pad"
+                          maxLength={5}
+                        />
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
+
+                {dayError ? <Text style={styles.fieldError}>{dayError}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Intervalos e cancelamento</Text>
+        <View style={styles.fieldGroup}>
+          <TextField
+            label="Intervalo de higienização (min)"
+            value={draft.cleaningIntervalMinutes}
+            onChangeText={(value) =>
+              setDraft((current) =>
+                current
+                  ? {
+                      ...current,
+                      cleaningIntervalMinutes: value.replace(/\D/g, '').slice(0, 3),
+                    }
+                  : current,
+              )
+            }
+            placeholder="10"
+            keyboardType="number-pad"
+            hint="Tempo reservado entre um cliente e outro."
+            error={fieldErrors.cleaningIntervalMinutes}
+          />
+          <TextField
+            label="Prazo de cancelamento gratuito (horas)"
+            value={draft.cancellationFreeHours}
+            onChangeText={(value) =>
+              setDraft((current) =>
+                current
+                  ? {
+                      ...current,
+                      cancellationFreeHours: value.replace(/\D/g, '').slice(0, 4),
+                    }
+                  : current,
+              )
+            }
+            placeholder="24"
+            keyboardType="number-pad"
+            hint="Cancelamentos fora desse prazo exigem contato com o salão."
+            error={fieldErrors.cancellationFreeHours}
+          />
+        </View>
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Política de falta (no-show)</Text>
+        <SwitchRow
+          label="Aplicar multa por falta"
+          description="Quando ativado, a multa é somada ao próximo agendamento da cliente."
+          value={draft.noShowFineEnabled}
+          onValueChange={(value) =>
+            setDraft((current) =>
+              current ? { ...current, noShowFineEnabled: value } : current,
+            )
+          }
+        />
+        <TextField
+          label="Valor da multa (R$)"
+          value={draft.noShowFineAmount}
+          onChangeText={(value) =>
+            setDraft((current) =>
+              current
+                ? {
+                    ...current,
+                    noShowFineAmount: formatCurrencyInput(value),
+                  }
+                : current,
+            )
+          }
+          placeholder="0,00"
+          keyboardType="number-pad"
+          leftIcon="cash-outline"
+          error={fieldErrors.noShowFineAmount}
+          editable={draft.noShowFineEnabled}
+        />
+      </Card>
+
+      <Button
+        title="Salvar configurações"
+        size="lg"
+        loading={saving}
+        disabled={saving}
+        onPress={() => {
+          setSaving(true);
+          void handleSave();
+        }}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  cardTitle: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  cardDescription: {
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+    lineHeight: 18,
+  },
+  days: {
+    gap: spacing.md,
+  },
+  dayBlock: {
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    gap: spacing.sm,
+  },
+  dayFields: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  timeRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  timeField: {
+    flex: 1,
+  },
+  fieldGroup: {
+    gap: spacing.md,
+  },
+  fieldError: {
+    fontSize: fontSize.xs,
+    color: colors.danger,
+  },
+});

@@ -3,12 +3,44 @@ import type {
   ExpenseCategory,
   ServiceCategory,
   UserRole,
+  WeekDay,
 } from '@/types/database';
 
 export const SERVICE_CATEGORIES: readonly ServiceCategory[] = [
   'Depilação',
   'Sobrancelhas',
 ] as const;
+
+/** Dias da semana na ordem usada pelas configurações do salão. */
+export const WEEK_DAYS: readonly WeekDay[] = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+
+export const WEEK_DAY_LABELS: Record<WeekDay, string> = {
+  monday: 'Segunda-feira',
+  tuesday: 'Terça-feira',
+  wednesday: 'Quarta-feira',
+  thursday: 'Quinta-feira',
+  friday: 'Sexta-feira',
+  saturday: 'Sábado',
+  sunday: 'Domingo',
+};
+
+export const WEEK_DAY_SHORT_LABELS: Record<WeekDay, string> = {
+  monday: 'Seg',
+  tuesday: 'Ter',
+  wednesday: 'Qua',
+  thursday: 'Qui',
+  friday: 'Sex',
+  saturday: 'Sáb',
+  sunday: 'Dom',
+};
 
 export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
   'Insumos',

@@ -46,6 +46,14 @@
         }
       ],
       "expo-web-browser",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permita que o Studio Helen Santos acesse suas fotos para adicionar imagens de antes e depois dos serviços.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-font"
     ],
     "experiments": {
