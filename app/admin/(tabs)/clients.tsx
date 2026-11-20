@@ -334,6 +334,135 @@ export default function AdminClientsScreen() {
               </View>
             </View>
 
+            <Card style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Dados cadastrais</Text>
+                {!editingProfile ? (
+                  <Button
+                    title="Editar"
+                    variant="ghost"
+                    size="md"
+                    onPress={() => setEditingProfile(true)}
+                  />
+                ) : null}
+              </View>
+
+              {profileFormError ? <ErrorBanner message={profileFormError} /> : null}
+
+              {editingProfile ? (
+                <View style={styles.form}>
+                  <TextField
+                    label="Nome completo"
+                    value={profileForm.name}
+                    onChangeText={(value) => {
+                      setProfileForm((current) => ({ ...current, name: value }));
+                      setProfileErrors((current) => ({ ...current, name: undefined }));
+                    }}
+                    autoCapitalize="words"
+                    error={profileErrors.name}
+                    required
+                  />
+                  <TextField
+                    label="WhatsApp"
+                    value={profileForm.whatsapp}
+                    onChangeText={(value) => {
+                      setProfileForm((current) => ({
+                        ...current,
+                        whatsapp: formatWhatsapp(value),
+                      }));
+                      setProfileErrors((current) => ({ ...current, whatsapp: undefined }));
+                    }}
+                    keyboardType="phone-pad"
+                    maxLength={16}
+                    error={profileErrors.whatsapp}
+                    required
+                  />
+                  <TextField
+                    label="CPF"
+                    value={profileForm.cpf}
+                    onChangeText={(value) => {
+                      setProfileForm((current) => ({ ...current, cpf: formatCpf(value) }));
+                      setProfileErrors((current) => ({ ...current, cpf: undefined }));
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={14}
+                    error={profileErrors.cpf}
+                    required
+                  />
+                  <TextField
+                    label="Data de nascimento"
+                    value={profileForm.birthDate}
+                    onChangeText={(value) => {
+                      setProfileForm((current) => ({
+                        ...current,
+                        birthDate: formatBirthDateInput(value),
+                      }));
+                      setProfileErrors((current) => ({ ...current, birthDate: undefined }));
+                    }}
+                    keyboardType="number-pad"
+                    maxLength={10}
+                    error={profileErrors.birthDate}
+                    required
+                  />
+                  <View style={styles.formActions}>
+                    <Button
+                      title="Cancelar"
+                      variant="ghost"
+                      disabled={savingProfile}
+                      onPress={() => {
+                        setEditingProfile(false);
+                        setProfileErrors({});
+                        setProfileFormError(null);
+                        if (detail) {
+                          setProfileForm({
+                            name: detail.user.name ?? '',
+                            whatsapp: detail.user.whatsapp ? formatWhatsapp(detail.user.whatsapp) : '',
+                            cpf: detail.user.cpf ? formatCpf(detail.user.cpf) : '',
+                            birthDate: isoToBirthDateInput(detail.user.birth_date),
+                          });
+                        }
+                      }}
+                    />
+                    <Button
+                      title="Salvar cadastro"
+                      loading={savingProfile}
+                      disabled={savingProfile}
+                      onPress={() => void handleSaveProfile()}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.profileView}>
+                  <View style={styles.profileRow}>
+                    <Text style={styles.profileLabel}>Nome</Text>
+                    <Text style={styles.profileValue}>{detail.user.name}</Text>
+                  </View>
+                  <View style={styles.profileRow}>
+                    <Text style={styles.profileLabel}>E-mail</Text>
+                    <Text style={styles.profileValue}>{detail.user.email}</Text>
+                  </View>
+                  <View style={styles.profileRow}>
+                    <Text style={styles.profileLabel}>WhatsApp</Text>
+                    <Text style={styles.profileValue}>
+                      {detail.user.whatsapp ? formatWhatsapp(detail.user.whatsapp) : '—'}
+                    </Text>
+                  </View>
+                  <View style={styles.profileRow}>
+                    <Text style={styles.profileLabel}>CPF</Text>
+                    <Text style={styles.profileValue}>
+                      {detail.user.cpf ? formatCpf(detail.user.cpf) : '—'}
+                    </Text>
+                  </View>
+                  <View style={styles.profileRow}>
+                    <Text style={styles.profileLabel}>Nascimento</Text>
+                    <Text style={styles.profileValue}>
+                      {isoToBirthDateInput(detail.user.birth_date) || '—'}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </Card>
+
             <View style={styles.actionRow}>
               {detail.user.whatsapp ? (
                 <Button
