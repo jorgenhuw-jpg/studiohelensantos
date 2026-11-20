@@ -1,29 +1,42 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
-import { Badge } from '@/components/ui/Badge';
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
-import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Screen } from '@/components/ui/Screen';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
-import { AlertDialog } from '@/components/ui/AlertDialog';
+import { LOYALTY_TERMS_VERSION } from '@/constants/business';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { getMyAnamnesis, getMyLoyalty, saveMyAnamnesis, requestRedemption, getMyRedemptions } from '@/services/client';
+import { getMyAnamnesis, getMyLoyalty, saveMyAnamnesis } from '@/services/client';
 import { getSalonSettings } from '@/services/scheduling';
+import { useAuth } from '@/store/auth-context';
+import {
+  getLoyaltyLevel,
+  getLoyaltyProgress,
+  getNextLoyaltyLevel,
+  getPointsToNextLevel,
+} from '@/utils/loyalty';
 import { getErrorMessage } from '@/utils/errors';
-import type { Anamnesis, LoyaltyCard, LoyaltyRedemption } from '@/types/database';
+import type { Anamnesis, LoyaltyCard } from '@/types/database';
 
 export default function ClientLoyaltyScreen() {
+  const router = useRouter();
+  const { profile } = useAuth();
+
   const [loyalty, setLoyalty] = useState<LoyaltyCard | null>(null);
   const [anamnesis, setAnamnesis] = useState<Anamnesis | null>(null);
   const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSalonSettings>> | null>(null);
-  const [redemptions, setRedemptions] = useState<LoyaltyRedemption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: '',
+  });
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -34,27 +47,18 @@ export default function ClientLoyaltyScreen() {
     skin_observations: '',
   });
 
-  const [redemptionOpen, setRedemptionOpen] = useState(false);
-  const [redemptionDescription, setRedemptionDescription] = useState('');
-  const [redemptionPoints, setRedemptionPoints] = useState('');
-  const [redemptionSaving, setRedemptionSaving] = useState(false);
-  const [redemptionError, setRedemptionError] = useState<string | null>(null);
-  const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
-
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      const [card, ficha, salonSettings, redemptionList] = await Promise.all([
+      const [card, ficha, salonSettings] = await Promise.all([
         getMyLoyalty(),
         getMyAnamnesis(),
         getSalonSettings(),
-        getMyRedemptions(),
       ]);
       setLoyalty(card);
       setAnamnesis(ficha);
       setSettings(salonSettings);
-      setRedemptions(redemptionList);
       setDraft({
         uses_acids: ficha?.uses_acids ?? false,
         allergies: ficha?.allergies ?? '',
@@ -72,33 +76,6 @@ export default function ClientLoyaltyScreen() {
   useEffect(() => {
     void load();
   }, []);
-
-  async function handleRedemption() {
-    const pointsSpent = Number(redemptionPoints);
-    if (!redemptionDescription.trim() || !Number.isInteger(pointsSpent) || pointsSpent <= 0) {
-      setRedemptionError('Informe a recompensa e a quantidade de pontos.');
-      return;
-    }
-    if (pointsSpent > points) {
-      setRedemptionError('Você não tem pontos suficientes.');
-      return;
-    }
-
-    setRedemptionSaving(true);
-    setRedemptionError(null);
-    try {
-      await requestRedemption(redemptionDescription.trim(), pointsSpent);
-      setRedemptionOpen(false);
-      setRedemptionDescription('');
-      setRedemptionPoints('');
-      setSuccessDialog({ open: true, message: 'Solicitação de resgate enviada. Aguarde a aprovação do salão.' });
-      await load();
-    } catch (saveError) {
-      setRedemptionError(getErrorMessage(saveError));
-    } finally {
-      setRedemptionSaving(false);
-    }
-  }
 
   async function handleSave() {
     setSaving(true);
@@ -122,10 +99,15 @@ export default function ClientLoyaltyScreen() {
 
   const points = loyalty?.points ?? 0;
   const completed = loyalty?.total_completed ?? 0;
+  const totalEarned = loyalty?.total_points_earned ?? points;
+  const level = getLoyaltyLevel(totalEarned);
+  const nextLevel = getNextLoyaltyLevel(totalEarned);
+  const progress = getLoyaltyProgress(totalEarned);
+  const pointsToNext = getPointsToNextLevel(totalEarned);
   const loyaltyEnabled = settings?.loyalty_enabled ?? true;
-  const rewardThreshold = settings?.loyalty_reward_threshold ?? 5;
-  const milestone = Math.max(rewardThreshold, Math.ceil((points + 1) / rewardThreshold) * rewardThreshold);
-  const progress = Math.min(1, points / milestone);
+  const termsAccepted =
+    Boolean(profile?.loyalty_terms_accepted_at) &&
+    profile?.loyalty_terms_version === LOYALTY_TERMS_VERSION;
 
   return (
     <Screen scroll>
@@ -149,9 +131,17 @@ export default function ClientLoyaltyScreen() {
               <Text style={styles.cardTitle}>Cartão fidelidade</Text>
             </View>
 
+            <View style={styles.levelRow}>
+              <View>
+                <Text style={styles.levelLabel}>Seu nível</Text>
+                <Text style={styles.levelValue}>{level?.name ?? 'Sem nível'}</Text>
+              </View>
+              <Ionicons name="sparkles-outline" size={26} color={colors.accentDark} />
+            </View>
+
             <View style={styles.pointsRow}>
               <Text style={styles.pointsValue}>{points}</Text>
-              <Text style={styles.pointsLabel}>pontos</Text>
+              <Text style={styles.pointsLabel}>pontos disponíveis</Text>
             </View>
 
             <View style={styles.progressTrack}>
@@ -159,9 +149,9 @@ export default function ClientLoyaltyScreen() {
             </View>
 
             <Text style={styles.progressText}>
-              {points >= milestone
-                ? 'Você atingiu um novo nível! Fale com o salão.'
-                : `${milestone - points} ponto(s) para o próximo nível.`}
+              {nextLevel
+                ? `${pointsToNext} ponto(s) para o nível ${nextLevel.name}.`
+                : 'Você está no último nível. Parabéns!'}
             </Text>
 
             <View style={styles.statsRow}>
@@ -170,27 +160,21 @@ export default function ClientLoyaltyScreen() {
                 <Text style={styles.statLabel}>Atendimentos concluídos</Text>
               </View>
               <View style={styles.statItem}>
-                <Text style={styles.statValue}>{points}</Text>
-                <Text style={styles.statLabel}>Pontos acumulados</Text>
+                <Text style={styles.statValue}>{totalEarned}</Text>
+                <Text style={styles.statLabel}>Pontos conquistados</Text>
               </View>
             </View>
 
             <Text style={styles.hint}>
-              Cada atendimento concluído credita pontos. Pontos podem ser trocados
-              por benefícios no salão.
+              Cada procedimento realizado vale 1 ponto = R$ 1,00. Seus pontos não
+              têm validade e o nível nunca diminui.
             </Text>
 
             {loyaltyEnabled ? (
               <Button
-                title="Trocar pontos"
+                title="Agendar e usar pontos"
                 variant="secondary"
-                disabled={points <= 0}
-                onPress={() => {
-                  setRedemptionDescription('');
-                  setRedemptionPoints('');
-                  setRedemptionError(null);
-                  setRedemptionOpen(true);
-                }}
+                onPress={() => router.push('/client/booking' as never)}
               />
             ) : (
               <Text style={styles.hint}>A fidelidade está desativada no momento.</Text>
@@ -199,44 +183,23 @@ export default function ClientLoyaltyScreen() {
 
           <Card style={styles.card}>
             <View style={styles.cardHeader}>
-              <Ionicons name="receipt-outline" size={22} color={colors.primary} />
-              <Text style={styles.cardTitle}>Meus resgates</Text>
+              <Ionicons name="information-circle-outline" size={22} color={colors.primary} />
+              <Text style={styles.cardTitle}>Como usar seus pontos</Text>
             </View>
-            {redemptions.length === 0 ? (
-              <Text style={styles.emptyText}>Nenhum resgate solicitado.</Text>
-            ) : (
-              <View style={styles.redemptionList}>
-                {redemptions.map((redemption) => (
-                  <View key={redemption.id} style={styles.redemptionRow}>
-                    <View style={styles.redemptionInfo}>
-                      <Text style={styles.redemptionDescription} numberOfLines={1}>
-                        {redemption.reward_description}
-                      </Text>
-                      <Text style={styles.redemptionMeta}>
-                        {redemption.points_spent} pontos ·{' '}
-                        {new Date(redemption.created_at).toLocaleDateString('pt-BR')}
-                      </Text>
-                    </View>
-                    <Badge
-                      label={
-                        redemption.status === 'pending'
-                          ? 'Pendente'
-                          : redemption.status === 'approved'
-                            ? 'Aprovado'
-                            : 'Recusado'
-                      }
-                      tone={
-                        redemption.status === 'pending'
-                          ? 'warning'
-                          : redemption.status === 'approved'
-                            ? 'success'
-                            : 'danger'
-                      }
-                    />
-                  </View>
-                ))}
-              </View>
-            )}
+            <Text style={styles.hint}>
+              Na tela de agendamento, no passo de confirmação, marque “Quero usar
+              pontos”, informe de 1 a 20 pontos e o desconto aparecerá no total.
+            </Text>
+            <Pressable
+              onPress={() => router.push('/client/loyalty-terms' as never)}
+              style={styles.termsRow}
+            >
+              <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+              <Text style={styles.termsText}>
+                {termsAccepted ? 'Regras da fidelidade (aceitas ✓)' : 'Ver e aceitar as regras da fidelidade'}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+            </Pressable>
           </Card>
 
           <Card style={styles.card}>
@@ -333,49 +296,13 @@ export default function ClientLoyaltyScreen() {
           </Card>
         </>
       )}
-      <ModalSheet
-        visible={redemptionOpen}
-        title="Trocar pontos"
-        subtitle="Solicite um resgate de pontos por um benefício."
-        onClose={() => setRedemptionOpen(false)}
-        footer={
-          <Button
-            title="Solicitar resgate"
-            size="lg"
-            loading={redemptionSaving}
-            disabled={redemptionSaving}
-            onPress={() => void handleRedemption()}
-          />
-        }
-      >
-        {redemptionError ? <ErrorBanner message={redemptionError} /> : null}
-        <TextField
-          label="Benefício desejado"
-          value={redemptionDescription}
-          onChangeText={setRedemptionDescription}
-          placeholder="Ex.: 1 design de sobrancelha grátis"
-          autoCapitalize="sentences"
-          required
-        />
-        <TextField
-          label="Pontos a usar"
-          value={redemptionPoints}
-          onChangeText={(value) => setRedemptionPoints(value.replace(/\D/g, '').slice(0, 5))}
-          placeholder={`Máximo: ${points}`}
-          keyboardType="number-pad"
-          leftIcon="gift-outline"
-          required
-        />
-        <Text style={styles.hint}>Saldo atual: {points} pontos.</Text>
-      </ModalSheet>
 
       <AlertDialog
         visible={successDialog.open}
-        title="Resgate solicitado"
+        title="Tudo certo!"
         message={successDialog.message}
         onClose={() => setSuccessDialog({ open: false, message: '' })}
       />
-
     </Screen>
   );
 }
@@ -418,6 +345,38 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     fontWeight: '700',
     color: colors.text,
+  },
+  levelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  levelLabel: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  levelValue: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.accentDark,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  termsText: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.primary,
   },
   editButton: {
     width: 32,

@@ -28,6 +28,8 @@ export interface Database {
           cpf: string | null;
           birth_date: string | null;
           pending_fine_amount: number;
+          loyalty_terms_accepted_at: string | null;
+          loyalty_terms_version: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -40,6 +42,8 @@ export interface Database {
           cpf?: string | null;
           birth_date?: string | null;
           pending_fine_amount?: number;
+          loyalty_terms_accepted_at?: string | null;
+          loyalty_terms_version?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -52,6 +56,8 @@ export interface Database {
           cpf?: string | null;
           birth_date?: string | null;
           pending_fine_amount?: number;
+          loyalty_terms_accepted_at?: string | null;
+          loyalty_terms_version?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -113,6 +119,8 @@ export interface Database {
            loyalty_enabled: boolean;
            loyalty_points_per_visit: number;
            loyalty_reward_threshold: number;
+           loyalty_points_per_real: number;
+           loyalty_redeem_max_points: number;
           created_at: string;
           updated_at: string;
         };
@@ -126,6 +134,8 @@ export interface Database {
            loyalty_enabled?: boolean;
            loyalty_points_per_visit?: number;
            loyalty_reward_threshold?: number;
+           loyalty_points_per_real?: number;
+           loyalty_redeem_max_points?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -139,6 +149,8 @@ export interface Database {
            loyalty_enabled?: boolean;
            loyalty_points_per_visit?: number;
            loyalty_reward_threshold?: number;
+           loyalty_points_per_real?: number;
+           loyalty_redeem_max_points?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -151,6 +163,7 @@ export interface Database {
           service_ids: string[];
           services_subtotal: number;
           fine_included: number;
+          discount_amount: number;
           total_price: number;
           start_time: string;
           end_time: string;
@@ -165,6 +178,7 @@ export interface Database {
           service_ids?: string[];
           services_subtotal?: number;
           fine_included?: number;
+          discount_amount?: number;
           total_price?: number;
           start_time: string;
           end_time: string;
@@ -179,6 +193,7 @@ export interface Database {
           service_ids?: string[];
           services_subtotal?: number;
           fine_included?: number;
+          discount_amount?: number;
           total_price?: number;
           start_time?: string;
           end_time?: string;
@@ -314,6 +329,7 @@ export interface Database {
           id: string;
           client_id: string;
           points: number;
+          total_points_earned: number;
           total_completed: number;
           created_at: string;
           updated_at: string;
@@ -322,6 +338,7 @@ export interface Database {
           id?: string;
           client_id: string;
           points?: number;
+          total_points_earned?: number;
           total_completed?: number;
           created_at?: string;
           updated_at?: string;
@@ -330,6 +347,7 @@ export interface Database {
           id?: string;
           client_id?: string;
           points?: number;
+          total_points_earned?: number;
           total_completed?: number;
           created_at?: string;
           updated_at?: string;
@@ -449,6 +467,11 @@ export interface Database {
       /** Isenção manual de multa (admin) — database/05_scheduling.sql */
       waive_client_fine: {
         Args: { p_client_id: string };
+        Returns: undefined;
+      };
+      /** Aceite persistente das regras de fidelidade — database/09_loyalty_discount.sql */
+      accept_loyalty_terms: {
+        Args: { p_version: string };
         Returns: undefined;
       };
     };

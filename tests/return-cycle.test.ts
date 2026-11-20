@@ -26,6 +26,7 @@ function appointment(overrides: Partial<Appointment>): Appointment {
     service_ids: ['svc-1'],
     services_subtotal: 50,
     fine_included: 0,
+    discount_amount: 0,
     total_price: 50,
     start_time: '2026-10-01T13:00:00Z',
     end_time: '2026-10-01T13:20:00Z',

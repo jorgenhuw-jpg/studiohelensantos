@@ -1,4 +1,5 @@
 import {
+  LOYALTY_MAX_REDEEM_POINTS,
   SALON_UTC_OFFSET_MINUTES,
   SLOT_INTERVAL_MINUTES,
 } from '@/constants/business';
@@ -139,6 +140,8 @@ export interface CreateAppointmentInput {
   /** Obrigatório apenas para agendamento manual da administradora. */
   clientId?: string;
   notes?: string | null;
+  /** Pontos de fidelidade usados como desconto (1 ponto = R$ 1,00). */
+  loyaltyPoints?: number;
 }
 
 /**
@@ -183,6 +186,14 @@ export async function createAppointment(
 
   const startMs = input.startMs;
 
+  // 1 ponto = R$ 1,00. O banco valida saldo, limite e aceite das regras.
+  const requestedPoints = Math.max(
+    0,
+    Math.min(input.loyaltyPoints ?? 0, LOYALTY_MAX_REDEEM_POINTS),
+  );
+  const discount = Math.min(requestedPoints, Number(summary.subtotal));
+  const total = Math.max(0, Number(summary.total) - discount);
+
   const { data, error } = await supabase
     .from('appointments')
     .insert({
@@ -190,7 +201,8 @@ export async function createAppointment(
       service_ids: input.serviceIds,
       services_subtotal: summary.subtotal,
       fine_included: summary.fine,
-      total_price: summary.total,
+      discount_amount: discount,
+      total_price: total,
       start_time: new Date(startMs).toISOString(),
       end_time: new Date(
         startMs + summary.durationMinutes * MS_PER_MINUTE,

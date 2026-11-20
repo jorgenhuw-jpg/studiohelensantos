@@ -139,9 +139,16 @@ export async function createMyAppointment(input: {
   serviceIds: string[];
   startMs: number;
   notes?: string | null;
+  loyaltyPoints?: number;
 }): Promise<Appointment> {
   const { createAppointment } = await import('@/services/scheduling');
   return createAppointment(input);
+}
+
+/** Registra, de forma persistente, que a cliente leu e concordou com as regras. */
+export async function acceptLoyaltyTerms(version: string): Promise<void> {
+  const { error } = await getSupabase().rpc('accept_loyalty_terms', { p_version: version });
+  if (error) throw error;
 }
 
 export async function requestRedemption(rewardDescription: string, pointsSpent: number): Promise<LoyaltyRedemption> {

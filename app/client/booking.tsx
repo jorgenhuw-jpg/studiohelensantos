@@ -21,12 +21,16 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/store/auth-context';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { getClientServices, getBookingAvailability, createMyAppointment } from '@/services/client';
+import { getClientServices, getBookingAvailability, createMyAppointment, getMyLoyalty } from '@/services/client';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { dateBrToIso, formatAgendaDate, formatDuration, formatIsoToBr, formatSalonDateTime, formatTimeInput, salonToday, shiftDateIso } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
 import { getInitials } from '@/utils/text';
-import { SERVICE_CATEGORIES } from '@/constants/business';
+import {
+  LOYALTY_MAX_REDEEM_POINTS,
+  LOYALTY_TERMS_VERSION,
+  SERVICE_CATEGORIES,
+} from '@/constants/business';
 import type { Service } from '@/types/database';
 
 export default function ClientBookingScreen() {
@@ -46,6 +50,16 @@ export default function ClientBookingScreen() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [loyaltyBalance, setLoyaltyBalance] = useState(0);
+  const [useLoyalty, setUseLoyalty] = useState(false);
+  const [loyaltyInput, setLoyaltyInput] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [loyaltyInfo, setLoyaltyInfo] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+  }>({ open: false, title: '', message: '' });
 
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
@@ -74,6 +88,27 @@ export default function ClientBookingScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    getMyLoyalty()
+      .then((card) => {
+        if (active) setLoyaltyBalance(card?.points ?? 0);
+      })
+      .catch(() => {
+        if (active) setLoyaltyBalance(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setTermsAccepted(
+      Boolean(profile?.loyalty_terms_accepted_at) &&
+        profile?.loyalty_terms_version === LOYALTY_TERMS_VERSION,
+    );
+  }, [profile?.loyalty_terms_accepted_at, profile?.loyalty_terms_version]);
+
   const selectedServices = useMemo(
     () => services.filter((service) => selectedServiceIds.includes(service.id)),
     [services, selectedServiceIds],
@@ -81,6 +116,12 @@ export default function ClientBookingScreen() {
 
   const duration = selectedServices.reduce((sum, service) => sum + service.duration_minutes, 0);
   const subtotal = selectedServices.reduce((sum, service) => sum + Number(service.price), 0);
+
+  const requestedLoyaltyPoints = useLoyalty
+    ? Math.min(Number(loyaltyInput || 0), LOYALTY_MAX_REDEEM_POINTS)
+    : 0;
+  const loyaltyDiscount = Math.min(requestedLoyaltyPoints, subtotal);
+  const bookingTotal = Math.max(0, subtotal + (profile?.pending_fine_amount ?? 0) - loyaltyDiscount);
 
   const quickDates = useMemo(() => {
     const today = salonToday();
@@ -142,6 +183,47 @@ export default function ClientBookingScreen() {
       return;
     }
 
+    if (useLoyalty) {
+      if (!termsAccepted) {
+        setLoyaltyInfo({
+          open: true,
+          title: 'Leia as regras da fidelidade',
+          message:
+            'Antes de usar seus pontos, acesse “Ver regras da fidelidade”, leia e confirme que concordou.',
+        });
+        return;
+      }
+      if (loyaltyBalance < 1) {
+        setLoyaltyInfo({
+          open: true,
+          title: 'Você ainda não tem pontos',
+          message:
+            'Você precisa ter pelo menos 1 ponto para trocar por desconto. Cada procedimento concluído vale 1 ponto (R$ 1,00).',
+        });
+        return;
+      }
+      const points = Number(loyaltyInput || 0);
+      if (!Number.isInteger(points) || points < 1 || points > LOYALTY_MAX_REDEEM_POINTS) {
+        setLoyaltyInfo({
+          open: true,
+          title: 'Quantidade de pontos inválida',
+          message: `Você pode trocar de 1 a ${LOYALTY_MAX_REDEEM_POINTS} pontos por vez (até R$ ${LOYALTY_MAX_REDEEM_POINTS},00).`,
+        });
+        return;
+      }
+      if (points > loyaltyBalance) {
+        setLoyaltyInfo({
+          open: true,
+          title: loyaltyBalance > LOYALTY_MAX_REDEEM_POINTS ? 'Limite por troca' : 'Pontos insuficientes',
+          message:
+            loyaltyBalance > LOYALTY_MAX_REDEEM_POINTS
+              ? `Você tem ${loyaltyBalance} pontos, mas só pode trocar até ${LOYALTY_MAX_REDEEM_POINTS} pontos por vez (R$ ${LOYALTY_MAX_REDEEM_POINTS},00). Os demais ficam salvos para a próxima troca.`
+              : `Você tem ${loyaltyBalance} ponto(s) disponível(is). Informe uma quantidade até o seu saldo.`,
+        });
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
@@ -149,6 +231,7 @@ export default function ClientBookingScreen() {
         serviceIds: selectedServiceIds,
         startMs: selectedStartMs,
         notes: notes.trim() || null,
+        loyaltyPoints: requestedLoyaltyPoints,
       });
 
       const slotDate = new Date(selectedStartMs);
@@ -397,12 +480,92 @@ export default function ClientBookingScreen() {
                 {formatCurrencyBRL(profile?.pending_fine_amount ?? 0)}
               </Text>
             </View>
+            {loyaltyDiscount > 0 ? (
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryLabel}>Desconto fidelidade</Text>
+                <Text style={[styles.summaryValue, styles.discountValue]}>
+                  − {formatCurrencyBRL(loyaltyDiscount)}
+                </Text>
+              </View>
+            ) : null}
             <View style={[styles.summaryRow, styles.summaryTotal]}>
               <Text style={styles.summaryTotalLabel}>Total</Text>
-              <Text style={styles.summaryTotalValue}>
-                {formatCurrencyBRL(subtotal + (profile?.pending_fine_amount ?? 0))}
-              </Text>
+              <Text style={styles.summaryTotalValue}>{formatCurrencyBRL(bookingTotal)}</Text>
             </View>
+          </Card>
+
+          <Card style={styles.loyaltyCard}>
+            <View style={styles.loyaltyHeader}>
+              <Ionicons name="gift-outline" size={20} color={colors.accentDark} />
+              <Text style={styles.loyaltyTitle}>Usar pontos da fidelidade</Text>
+            </View>
+
+            <Text style={styles.loyaltyBalance}>
+              Saldo disponível: <Text style={styles.loyaltyBalanceValue}>{loyaltyBalance} ponto(s)</Text>
+              {' '}({formatCurrencyBRL(loyaltyBalance)})
+            </Text>
+
+            {loyaltyBalance < 1 ? (
+              <Text style={styles.loyaltyWarning}>
+                Você ainda não tem pontos. Cada procedimento concluído vale 1 ponto (R$ 1,00).
+              </Text>
+            ) : null}
+
+            {loyaltyBalance > LOYALTY_MAX_REDEEM_POINTS ? (
+              <Text style={styles.loyaltyWarning}>
+                Você tem {loyaltyBalance} pontos, mas só pode trocar até {LOYALTY_MAX_REDEEM_POINTS} pontos
+                por vez (R$ {LOYALTY_MAX_REDEEM_POINTS},00). Os demais ficam salvos para a próxima troca.
+              </Text>
+            ) : null}
+
+            <Pressable
+              onPress={() => {
+                setUseLoyalty((current) => !current);
+                if (useLoyalty) setLoyaltyInput('');
+              }}
+              style={styles.loyaltyToggle}
+            >
+              <View style={[styles.checkbox, useLoyalty ? styles.checkboxOn : null]}>
+                {useLoyalty ? (
+                  <Ionicons name="checkmark" size={14} color={colors.surface} />
+                ) : null}
+              </View>
+              <Text style={styles.loyaltyToggleLabel}>
+                Quero usar pontos neste agendamento
+              </Text>
+            </Pressable>
+
+            {useLoyalty ? (
+              <>
+                <TextField
+                  label="Pontos a usar (1 a 20)"
+                  value={loyaltyInput}
+                  onChangeText={(value) => setLoyaltyInput(value.replace(/\D/g, '').slice(0, 2))}
+                  placeholder="Ex.: 10"
+                  keyboardType="number-pad"
+                  leftIcon="gift-outline"
+                />
+                <Text style={styles.loyaltyDiscount}>
+                  Desconto: {formatCurrencyBRL(loyaltyDiscount)}
+                </Text>
+              </>
+            ) : null}
+
+            <Pressable
+              onPress={() => router.push('/client/loyalty-terms' as never)}
+              style={styles.termsLink}
+            >
+              <Text style={styles.termsLinkText}>
+                Ver regras da fidelidade {termsAccepted ? '✓' : ''}
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+            </Pressable>
+
+            {!termsAccepted && useLoyalty ? (
+              <Text style={styles.loyaltyWarning}>
+                Leia e concorde com as regras para liberar o desconto.
+              </Text>
+            ) : null}
           </Card>
 
           <TextField
@@ -435,6 +598,12 @@ export default function ClientBookingScreen() {
           {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.photoFull} /> : null}
         </Pressable>
       </Modal>
+      <AlertDialog
+        visible={loyaltyInfo.open}
+        title={loyaltyInfo.title}
+        message={loyaltyInfo.message}
+        onClose={() => setLoyaltyInfo({ open: false, title: '', message: '' })}
+      />
       <AlertDialog
         visible={successDialog.open}
         title="Agendamento confirmado"
@@ -659,6 +828,78 @@ const styles = StyleSheet.create({
   summaryTotalValue: {
     fontSize: fontSize.md,
     fontWeight: '700',
+    color: colors.primary,
+  },
+  discountValue: {
+    color: colors.success,
+    fontWeight: '700',
+  },
+  loyaltyCard: {
+    gap: spacing.sm,
+  },
+  loyaltyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  loyaltyTitle: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  loyaltyBalance: {
+    fontSize: fontSize.sm,
+    color: colors.textMuted,
+  },
+  loyaltyBalanceValue: {
+    fontWeight: '700',
+    color: colors.text,
+  },
+  loyaltyWarning: {
+    fontSize: fontSize.xs,
+    lineHeight: 18,
+    color: colors.accentDark,
+  },
+  loyaltyToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  loyaltyToggleLabel: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    color: colors.text,
+  },
+  loyaltyDiscount: {
+    fontSize: fontSize.sm,
+    fontWeight: '700',
+    color: colors.success,
+  },
+  termsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  termsLinkText: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
     color: colors.primary,
   },
   photoOverlay: {

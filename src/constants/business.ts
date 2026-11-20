@@ -89,6 +89,15 @@ export const SALON_UTC_OFFSET_MINUTES = -180;
 /** Pontos creditados no cartão fidelidade ao concluir um atendimento. */
 export const LOYALTY_POINTS_PER_COMPLETED_VISIT = 1;
 
+/** Versão das regras de fidelidade exibidas e aceitas pela cliente. */
+export const LOYALTY_TERMS_VERSION = '1.0';
+
+/** 1 ponto = R$ 1,00. */
+export const LOYALTY_POINTS_PER_REAL = 1;
+
+/** Limite máximo de pontos por troca. */
+export const LOYALTY_MAX_REDEEM_POINTS = 20;
+
 /** Estados do agendamento que ocupam a agenda (bloqueiam overbooking). */
 export const ACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'scheduled',
