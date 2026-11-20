@@ -209,6 +209,25 @@ export async function deleteBlockedSlot(id: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function updateClientProfile(
+  clientId: string,
+  patch: { name: string; whatsapp: string; cpf: string; birth_date: string },
+): Promise<User> {
+  const { data, error } = await getSupabase()
+    .from('users')
+    .update({
+      name: patch.name,
+      whatsapp: patch.whatsapp,
+      cpf: patch.cpf,
+      birth_date: patch.birth_date,
+    })
+    .eq('id', clientId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
 export async function confirmAppointment(id: string): Promise<Appointment> {
   const { data, error } = await getSupabase()
     .from('appointments')

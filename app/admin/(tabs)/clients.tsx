@@ -22,13 +22,17 @@ import { Screen } from '@/components/ui/Screen';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { listClients, getClientDetail, saveAnamnesis } from '@/services/admin';
+import { listClients, getClientDetail, saveAnamnesis, updateClientProfile } from '@/services/admin';
 import { waiveClientFine } from '@/services/scheduling';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { formatDateBr, formatSalonDateTime } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
 import { getInitials, normalizeSearch } from '@/utils/text';
 import { formatCpf } from '@/utils/cpf';
+import { formatBirthDateInput, isoToBirthDateInput } from '@/utils/date';
+import { formatWhatsapp } from '@/utils/phone';
+import { validateClientProfileForm } from '@/utils/client';
+import { isUniqueViolation } from '@/utils/errors';
 import type { Anamnesis, Appointment, User } from '@/types/database';
 
 export default function AdminClientsScreen() {
@@ -59,6 +63,17 @@ export default function AdminClientsScreen() {
 
   const [waiveLoading, setWaiveLoading] = useState(false);
   const [waiveConfirm, setWaiveConfirm] = useState(false);
+
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    name: '',
+    whatsapp: '',
+    cpf: '',
+    birthDate: '',
+  });
+  const [profileErrors, setProfileErrors] = useState<Partial<Record<'name' | 'whatsapp' | 'cpf' | 'birthDate', string>>>({});
+  const [profileFormError, setProfileFormError] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -115,6 +130,15 @@ export default function AdminClientsScreen() {
         is_pregnant: result.anamnesis?.is_pregnant ?? false,
         skin_observations: result.anamnesis?.skin_observations ?? '',
       });
+      setProfileForm({
+        name: result.user.name ?? '',
+        whatsapp: result.user.whatsapp ? formatWhatsapp(result.user.whatsapp) : '',
+        cpf: result.user.cpf ? formatCpf(result.user.cpf) : '',
+        birthDate: isoToBirthDateInput(result.user.birth_date),
+      });
+      setEditingProfile(false);
+      setProfileErrors({});
+      setProfileFormError(null);
     } catch (detailLoadError) {
       setDetailError(getErrorMessage(detailLoadError));
     } finally {
@@ -151,7 +175,34 @@ export default function AdminClientsScreen() {
     }
   }
 
-  async function handleWaive() {
+  async function handleSaveProfile() {
+    if (!selectedId || savingProfile) return;
+
+    const { errors, payload } = validateClientProfileForm(profileForm);
+
+    setProfileErrors(errors);
+    setProfileFormError(null);
+
+    if (!payload) return;
+
+    setSavingProfile(true);
+    try {
+      await updateClientProfile(selectedId, payload);
+      setSuccess('Cadastro atualizado.');
+      setEditingProfile(false);
+      await openDetail(selectedId);
+      await load();
+    } catch (saveError) {
+      if (isUniqueViolation(saveError, 'users_cpf_unique')) {
+        setProfileErrors({ cpf: 'Este CPF já está cadastrado.' });
+      } else {
+        setProfileFormError(getErrorMessage(saveError));
+      }
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+    async function handleWaive() {
     if (!selectedId || !detail) return;
     setWaiveLoading(true);
     try {
@@ -682,5 +733,27 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     fontStyle: 'italic',
+  },
+  profileView: {
+    gap: spacing.sm,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  profileLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  profileValue: {
+    flex: 1,
+    fontSize: fontSize.sm,
+    color: colors.text,
+    textAlign: 'right',
   },
 });
