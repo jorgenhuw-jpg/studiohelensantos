@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
   },
   stepActions: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     gap: spacing.md,
     marginTop: spacing.lg,
   },
