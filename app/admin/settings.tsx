@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useAuth } from '@/store/auth-context';
 
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
 import { Button } from '@/components/ui/Button';
@@ -28,6 +29,7 @@ import type { Json, WeekDay } from '@/types/database';
 
 export default function AdminSettingsScreen() {
   const router = useRouter();
+  const { signOut } = useAuth();
   const [draft, setDraft] = useState<SalonSettingsDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +305,12 @@ export default function AdminSettingsScreen() {
           setSaving(true);
           void handleSave();
         }}
+      />
+      <Button
+        title="Sair da conta"
+        variant="danger"
+        leftIcon={<Ionicons name="log-out-outline" size={20} color={colors.white} />}
+        onPress={() => void signOut()}
       />
     </Screen>
   );
