@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Screen } from '@/components/ui/Screen';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth-context';
@@ -11,12 +12,15 @@ import { formatWhatsapp } from '@/utils/phone';
 import { isPushSupported, requestPushPermission } from '@/utils/push';
 import { registerServiceWorker, subscribeToPush, savePushSubscription, removePushSubscription, getMyPushSubscriptions } from '@/services/push';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 export default function ClientProfileScreen() {
   const { profile, signOut } = useAuth();
+  const router = useRouter();
 
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     if (!isPushSupported()) return;
@@ -147,8 +151,22 @@ export default function ClientProfileScreen() {
         title="Sair da conta"
         variant="danger"
         leftIcon={<Ionicons name="log-out-outline" size={20} color={colors.white} />}
-        onPress={() => void signOut()}
+        onPress={() => setConfirmSignOut(true)}
         style={styles.signOut}
+      />
+
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sair da conta"
+        message="Deseja realmente sair da sua conta?"
+        confirmLabel="Sair"
+        tone="danger"
+        onConfirm={async () => {
+          setConfirmSignOut(false);
+          await signOut();
+          router.replace('/login?signedOut=1' as never);
+        }}
+        onClose={() => setConfirmSignOut(false)}
       />
     </Screen>
   );

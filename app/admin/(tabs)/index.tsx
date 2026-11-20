@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '@/store/auth-context';
 
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -34,10 +35,15 @@ export default function AdminAgendaScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{ open: boolean; title: string; message: string }>({
+    open: false,
+    title: '',
+    message: '',
+  });
 
   const [newAppointmentOpen, setNewAppointmentOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   const [confirmState, setConfirmState] = useState<{
     title: string;
@@ -70,17 +76,11 @@ export default function AdminAgendaScreen() {
     void load();
   }, [date]);
 
-  useEffect(() => {
-    if (!success) return;
-    const timeout = setTimeout(() => setSuccess(null), 3000);
-    return () => clearTimeout(timeout);
-  }, [success]);
-
   async function runAction(action: () => Promise<void>, successMessage?: string) {
     setBusyId('action');
     try {
       await action();
-      if (successMessage) setSuccess(successMessage);
+      if (successMessage) setSuccessDialog({ open: true, title: 'Sucesso', message: successMessage });
       await load();
     } catch (actionError) {
       setError(getErrorMessage(actionError));
@@ -141,7 +141,7 @@ export default function AdminAgendaScreen() {
               icon="log-out-outline"
               accessibilityLabel="Sair da conta"
               tone="danger"
-              onPress={() => void signOut()}
+              onPress={() => setConfirmSignOut(true)}
             />
             <HeaderIconButton
               icon="settings-outline"
@@ -201,7 +201,6 @@ export default function AdminAgendaScreen() {
         })}
       </View>
 
-      {success ? <ErrorBanner message={success} tone="info" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
       <View style={styles.statsRow}>
@@ -264,7 +263,7 @@ export default function AdminAgendaScreen() {
                   confirmLabel: 'Confirmar',
                   action: async () => {
                     await confirmAppointment(item.appointment.id);
-                    setSuccess('Presença confirmada.');
+                    setSuccessDialog({ open: true, title: 'Presença confirmada', message: 'A presença da cliente foi confirmada com sucesso.' });
                   },
                 })
               }
@@ -275,7 +274,7 @@ export default function AdminAgendaScreen() {
                   confirmLabel: 'Concluir',
                   action: async () => {
                     await completeAppointment(item.appointment.id);
-                    setSuccess('Atendimento concluído.');
+                    setSuccessDialog({ open: true, title: 'Atendimento concluído', message: 'O atendimento foi concluído e a fidelidade foi creditada.' });
                   },
                 })
               }
@@ -288,7 +287,7 @@ export default function AdminAgendaScreen() {
                   tone: 'danger',
                   action: async () => {
                     await markNoShow(item.appointment.id);
-                    setSuccess('Falta registrada.');
+                    setSuccessDialog({ open: true, title: 'Falta registrada', message: 'A falta foi registrada e a multa (se ativada) foi aplicada.' });
                   },
                 })
               }
@@ -300,7 +299,7 @@ export default function AdminAgendaScreen() {
                   tone: 'danger',
                   action: async () => {
                     await cancelAppointment(item.appointment.id, { asAdmin: true });
-                    setSuccess('Agendamento cancelado.');
+                    setSuccessDialog({ open: true, title: 'Agendamento cancelado', message: 'O agendamento foi cancelado com sucesso.' });
                   },
                 })
               }
@@ -337,7 +336,7 @@ export default function AdminAgendaScreen() {
                         tone: 'danger',
                         action: async () => {
                           await deleteBlockedSlot(block.id);
-                          setSuccess('Bloqueio removido.');
+                          setSuccessDialog({ open: true, title: 'Bloqueio removido', message: 'O bloqueio foi removido e o horário voltou a ficar disponível.' });
                         },
                       })
                     }
@@ -357,7 +356,7 @@ export default function AdminAgendaScreen() {
         initialDate={date}
         onClose={() => setNewAppointmentOpen(false)}
         onCreated={() => {
-          setSuccess('Agendamento criado.');
+          setSuccessDialog({ open: true, title: 'Agendamento criado', message: 'O agendamento foi criado com sucesso.' });
           void load();
         }}
       />
@@ -367,7 +366,7 @@ export default function AdminAgendaScreen() {
         initialDate={date}
         onClose={() => setBlockOpen(false)}
         onCreated={() => {
-          setSuccess('Horário bloqueado.');
+          setSuccessDialog({ open: true, title: 'Horário bloqueado', message: 'O horário foi bloqueado com sucesso.' });
           void load();
         }}
       />
@@ -381,6 +380,20 @@ export default function AdminAgendaScreen() {
         loading={confirmLoading}
         onConfirm={() => void handleConfirm()}
         onClose={() => setConfirmState(null)}
+      />
+
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sair da conta"
+        message="Deseja realmente sair da sua conta?"
+        confirmLabel="Sair"
+        tone="danger"
+        onConfirm={async () => {
+          setConfirmSignOut(false);
+          await signOut();
+          router.replace('/admin-login?signedOut=1' as never);
+        }}
+        onClose={() => setConfirmSignOut(false)}
       />
 
       <ConfirmDialog
@@ -401,7 +414,7 @@ export default function AdminAgendaScreen() {
           setWaiveLoading(true);
           try {
             await waiveClientFine(waiveTarget.clientId);
-            setSuccess('Multa perdoada.');
+            setSuccessDialog({ open: true, title: 'Multa perdoada', message: 'A multa da cliente foi perdoada com sucesso.' });
             setWaiveTarget(null);
             await load();
           } catch (waiveError) {
@@ -413,6 +426,13 @@ export default function AdminAgendaScreen() {
         }}
         onClose={() => setWaiveTarget(null)}
       />
+      <AlertDialog
+        visible={successDialog.open}
+        title={successDialog.title}
+        message={successDialog.message}
+        onClose={() => setSuccessDialog({ open: false, title: '', message: '' })}
+      />
+
     </Screen>
   );
 }

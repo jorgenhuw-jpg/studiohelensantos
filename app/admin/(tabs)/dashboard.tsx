@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -29,6 +30,8 @@ export default function AdminDashboardScreen() {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof getDashboardSummary>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   async function load(selectedPeriod: DashboardPeriod) {
     setLoading(true);
@@ -158,11 +161,24 @@ export default function AdminDashboardScreen() {
               title="Sair da conta"
               variant="danger"
               leftIcon={<Ionicons name="log-out-outline" size={20} color={colors.white} />}
-              onPress={() => void signOut()}
+              onPress={() => setConfirmSignOut(true)}
             />
           </View>
         </>
       ) : null}
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sair da conta"
+        message="Deseja realmente sair da sua conta?"
+        confirmLabel="Sair"
+        tone="danger"
+        onConfirm={async () => {
+          setConfirmSignOut(false);
+          await signOut();
+          router.replace('/admin-login?signedOut=1' as never);
+        }}
+        onClose={() => setConfirmSignOut(false)}
+      />
     </Screen>
   );
 }

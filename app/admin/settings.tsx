@@ -6,6 +6,7 @@ import { useAuth } from '@/store/auth-context';
 
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { Screen } from '@/components/ui/Screen';
@@ -35,6 +36,7 @@ export default function AdminSettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function load() {
@@ -310,7 +312,20 @@ export default function AdminSettingsScreen() {
         title="Sair da conta"
         variant="danger"
         leftIcon={<Ionicons name="log-out-outline" size={20} color={colors.white} />}
-        onPress={() => void signOut()}
+        onPress={() => setConfirmSignOut(true)}
+      />
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sair da conta"
+        message="Deseja realmente sair da sua conta?"
+        confirmLabel="Sair"
+        tone="danger"
+        onConfirm={async () => {
+          setConfirmSignOut(false);
+          await signOut();
+          router.replace('/admin-login?signedOut=1' as never);
+        }}
+        onClose={() => setConfirmSignOut(false)}
       />
     </Screen>
   );

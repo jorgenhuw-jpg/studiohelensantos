@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Link, Redirect, useRouter } from 'expo-router';
+import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/brand/BrandMark';
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
@@ -17,6 +18,7 @@ import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
 
 export default function AdminLoginScreen() {
+  const params = useLocalSearchParams<{ signedOut?: string }>();
   const {
     session,
     profile,
@@ -31,6 +33,7 @@ export default function AdminLoginScreen() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showSignedOut, setShowSignedOut] = useState(params.signedOut === '1');
 
   if (isBootstrapping) {
     return <LoadingScreen brand message="Verificando sua sessão..." />;
@@ -139,6 +142,15 @@ export default function AdminLoginScreen() {
           Sou cliente — entrar com Google ou Apple
         </Link>
       </View>
+      <AlertDialog
+        visible={showSignedOut}
+        title="Sair da conta"
+        message="Deslogado com sucesso."
+        onClose={() => {
+          setShowSignedOut(false);
+          router.replace('/admin-login' as never);
+        }}
+      />
     </Screen>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -47,6 +48,10 @@ export default function ClientBookingScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: '',
+  });
 
   useEffect(() => {
     let active = true;
@@ -84,8 +89,10 @@ export default function ClientBookingScreen() {
 
   useEffect(() => {
     if (step !== 2 || selectedServices.length === 0) {
-      setSlots([]);
-      setSelectedStartMs(null);
+      if (step !== 3) {
+        setSlots([]);
+        setSelectedStartMs(null);
+      }
       return;
     }
 
@@ -144,7 +151,23 @@ export default function ClientBookingScreen() {
         notes: notes.trim() || null,
       });
 
-      router.replace('/client/appointments?created=1' as never);
+      const slotDate = new Date(selectedStartMs);
+      const dateLabel = slotDate.toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'America/Sao_Paulo',
+      });
+      const timeLabel = slotDate.toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      });
+
+      setSuccessDialog({
+        open: true,
+        message: `Agendamento confirmado com sucesso.\n\nData: ${dateLabel}\nHorário: ${timeLabel}`,
+      });
     } catch (submitError) {
       setError(getErrorMessage(submitError));
     } finally {
@@ -412,6 +435,15 @@ export default function ClientBookingScreen() {
           {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.photoFull} /> : null}
         </Pressable>
       </Modal>
+      <AlertDialog
+        visible={successDialog.open}
+        title="Agendamento confirmado"
+        message={successDialog.message}
+        onClose={() => {
+          setSuccessDialog({ open: false, message: '' });
+          router.replace('/client/appointments?created=1' as never);
+        }}
+      />
     </Screen>
   );
 }
