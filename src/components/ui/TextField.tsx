@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -39,6 +39,14 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const inputRef = useRef<any>(null);
+
+  useEffect(() => {
+    const node = inputRef.current as unknown as { setAttribute?: (name: string, value: string) => void } | null;
+    if (node && typeof node.setAttribute === 'function') {
+      node.setAttribute('dir', 'ltr');
+    }
+  }, []);
 
   const isSecure = Boolean(secureTextEntry);
   const showSecureToggle = isSecure;
@@ -68,6 +76,7 @@ export function TextField({
         ) : null}
 
         <TextInput
+          ref={inputRef}
           {...inputProps}
           editable={editable}
           secureTextEntry={isSecure && !revealed}
