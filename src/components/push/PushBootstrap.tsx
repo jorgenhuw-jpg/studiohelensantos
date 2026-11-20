@@ -20,7 +20,7 @@ export function PushBootstrap() {
     if (!document.querySelector('link[rel="apple-touch-icon"]')) {
       const apple = document.createElement('link');
       apple.rel = 'apple-touch-icon';
-      apple.href = '/favicon.png';
+      apple.href = '/icons/apple-touch-icon.png';
       document.head.appendChild(apple);
     }
 

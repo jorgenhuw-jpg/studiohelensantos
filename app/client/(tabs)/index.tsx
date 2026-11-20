@@ -29,7 +29,6 @@ export default function ClientHomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isStandalone, setIsStandalone] = useState(false);
 
   const load = useCallback(async () => {
@@ -62,15 +61,6 @@ export default function ClientHomeScreen() {
       window.matchMedia('(display-mode: standalone)').matches ||
         (navigator as { standalone?: boolean }).standalone === true,
     );
-
-    const handler = (event: Event) => {
-      event.preventDefault();
-      setDeferredPrompt(event);
-    };
-
-    window.addEventListener('beforeinstallprompt', handler);
-
-    return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
   const nextAppointment = appointments[0] ?? null;
@@ -78,21 +68,6 @@ export default function ClientHomeScreen() {
   const returnSuggestions = getReturnSuggestions(appointments, services, new Date().toISOString().slice(0, 10));
 
   const firstName = (profile?.name ?? '').trim().split(/\s+/)[0] || 'bem-vinda';
-
-  async function handleInstall() {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice?.outcome === 'accepted') {
-        setDeferredPrompt(null);
-      }
-      return;
-    }
-
-    if (Platform.OS === 'web') {
-      alert('No navegador, toque em Compartilhar e depois em "Adicionar à Tela de Início".');
-    }
-  }
 
   return (
     <Screen scroll>
@@ -195,7 +170,11 @@ export default function ClientHomeScreen() {
               </Text>
             </View>
           </View>
-          <Button title="Como instalar" variant="secondary" onPress={() => void handleInstall()} />
+          <Button
+            title="Como instalar"
+            variant="secondary"
+            onPress={() => router.push('/instalar' as never)}
+          />
         </Card>
       ) : null}
 
