@@ -78,7 +78,7 @@ export default function LoginScreen() {
   return (
     <Screen scroll centered keyboardAvoiding>
       <Image
-        source={require('../../assets/Logo2.jpeg')}
+        source={require('../../assets/Logo2.png')}
         style={styles.logo}
         resizeMode="contain"
         accessibilityLabel="Logo Studio Helen Santos"
