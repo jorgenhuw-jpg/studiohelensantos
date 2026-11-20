@@ -3,7 +3,6 @@ import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { BrandMark } from '@/components/brand/BrandMark';
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
@@ -78,8 +77,6 @@ export default function LoginScreen() {
 
   return (
     <Screen scroll centered keyboardAvoiding>
-      <BrandMark subtitle="Depilação & Design de Sobrancelhas" />
-
       <Image
         source={require('../../assets/Logo2.jpeg')}
         style={styles.logo}
