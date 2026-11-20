@@ -612,8 +612,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   stepActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
+    flexDirection: 'column',
     gap: spacing.md,
     marginTop: spacing.lg,
   },
