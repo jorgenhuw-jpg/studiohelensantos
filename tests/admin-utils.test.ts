@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber, numberToCurrencyInput, sumCurrency } from '../src/utils/currency';
+import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber, numberToCurrencyInput, sumCurrency, sanitizeCurrencyInput } from '../src/utils/currency';
 import {
   salonToday,
   shiftDateIso,
@@ -29,6 +29,21 @@ test('formatCurrencyInput mascara digitacao', () => {
   assert.equal(formatCurrencyInput(''), '');
   assert.equal(formatCurrencyInput('12050'), '120,50');
   assert.equal(formatCurrencyInput('123456'), '1.234,56');
+});
+
+test('sanitizeCurrencyInput mantem digitacao livre', () => {
+  assert.equal(sanitizeCurrencyInput('abc'), '');
+  assert.equal(sanitizeCurrencyInput('120,5'), '120,5');
+  assert.equal(sanitizeCurrencyInput('1.234,56'), '1.234,56');
+  assert.equal(sanitizeCurrencyInput('12,34,56'), '12,3456'.slice(0, 12));
+});
+
+test('currencyInputToNumber interpreta texto livre', () => {
+  assert.equal(currencyInputToNumber(''), 0);
+  assert.equal(currencyInputToNumber('120'), 120);
+  assert.equal(currencyInputToNumber('120,50'), 120.5);
+  assert.equal(currencyInputToNumber('1.234,56'), 1234.56);
+  assert.equal(currencyInputToNumber('120.50'), 120.5);
 });
 
 test('currencyInputToNumber e numberToCurrencyInput sao inversos', () => {

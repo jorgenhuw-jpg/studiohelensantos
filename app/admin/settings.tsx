@@ -22,7 +22,7 @@ import {
   type SalonSettingsDraft,
   validateWorkingDay,
 } from '@/utils/settings';
-import { formatCurrencyInput } from '@/utils/currency';
+import { formatCurrencyInput, sanitizeCurrencyInput, numberToCurrencyInput, currencyInputToNumber } from '@/utils/currency';
 import { formatTimeInput } from '@/utils/date';
 import { FormValidationError } from '@/utils/validation';
 import { getErrorMessage } from '@/utils/errors';
@@ -285,7 +285,7 @@ export default function AdminSettingsScreen() {
               current
                 ? {
                     ...current,
-                    noShowFineAmount: formatCurrencyInput(value),
+                    noShowFineAmount: sanitizeCurrencyInput(value),
                   }
                 : current,
             )
@@ -295,6 +295,16 @@ export default function AdminSettingsScreen() {
           leftIcon="cash-outline"
           error={fieldErrors.noShowFineAmount}
           editable={draft.noShowFineEnabled}
+          onBlur={() => {
+            setDraft((current) =>
+              current
+                ? {
+                    ...current,
+                    noShowFineAmount: numberToCurrencyInput(currencyInputToNumber(current.noShowFineAmount)),
+                  }
+                : current,
+            );
+          }}
         />
       </Card>
 

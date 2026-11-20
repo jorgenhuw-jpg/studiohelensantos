@@ -46,10 +46,62 @@ export function formatCurrencyInput(value: string): string {
   return `${groupThousands(reais)},${centavos}`;
 }
 
-/** Converte o texto mascarado (`"1.234,56"`) em número (`1234.56`). */
+/**
+ * Sanitiza a digitação de um campo de valor.
+ *
+ * Permite digitação livre da esquerda para a direita (sem máscara em tempo
+ * real): mantém apenas dígitos e no máximo um separador decimal (vírgula ou
+ * ponto). A formatação canônica (ex.: "1.234,56") é aplicada no `onBlur`.
+ */
+export function sanitizeCurrencyInput(value: string): string {
+  let result = value.replace(/[^0-9.,]/g, '');
+
+  // Mantém no máximo uma vírgula (separador decimal em pt-BR).
+  const commaCount = (result.match(/,/g) || []).length;
+  if (commaCount > 1) {
+    let seen = false;
+    result = result
+      .split('')
+      .map((char) => {
+        if (char === ',') {
+          if (seen) return '';
+          seen = true;
+        }
+        return char;
+      })
+      .join('');
+  }
+
+  return result.slice(0, 15);
+}
+
+/** Converte texto livre ("120", "120,50", "1.234,56", "120.50") em número. */
 export function currencyInputToNumber(value: string): number {
-  const digits = value.replace(/\D/g, '');
-  return digits ? Number(digits) / 100 : 0;
+  const trimmed = value.trim();
+  if (!trimmed) return 0;
+
+  const hasComma = trimmed.includes(',');
+
+  if (hasComma) {
+    const normalized = trimmed.replace(/\./g, '').replace(',', '.');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  const dotCount = (trimmed.match(/\./g) || []).length;
+
+  if (dotCount === 1) {
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  if (dotCount > 1) {
+    const parsed = Number(trimmed.replace(/\./g, ''));
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  const parsed = Number(trimmed.replace(/\D/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 /** `1234.56` → `"1.234,56"` (valor inicial de um campo com máscara). */

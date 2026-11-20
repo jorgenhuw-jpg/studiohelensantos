@@ -36,7 +36,7 @@ import {
 import { SERVICE_CATEGORIES } from '@/constants/business';
 import { buildServicePayload, type ServiceFormValues } from '@/utils/service';
 import { FormValidationError } from '@/utils/validation';
-import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber } from '@/utils/currency';
+import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber, numberToCurrencyInput, sanitizeCurrencyInput } from '@/utils/currency';
 import { getErrorMessage } from '@/utils/errors';
 import type { Service, ServiceCategory } from '@/types/database';
 
@@ -441,8 +441,14 @@ export default function AdminServicesScreen() {
               label="Preço (R$)"
               value={form.price}
               onChangeText={(value) => {
-                setForm((current) => ({ ...current, price: formatCurrencyInput(value) }));
+                setForm((current) => ({ ...current, price: sanitizeCurrencyInput(value) }));
                 setFieldErrors((current) => ({ ...current, price: undefined }));
+              }}
+              onBlur={() => {
+                setForm((current) => ({
+                  ...current,
+                  price: numberToCurrencyInput(currencyInputToNumber(current.price)),
+                }));
               }}
               placeholder="0,00"
               keyboardType="number-pad"

@@ -30,7 +30,7 @@ import {
 } from '@/services/expenses';
 import { buildExpensePayload, type ExpenseFormValues } from '@/utils/expense';
 import { FormValidationError } from '@/utils/validation';
-import { formatCurrencyBRL, formatCurrencyInput } from '@/utils/currency';
+import { formatCurrencyBRL, formatCurrencyInput, sanitizeCurrencyInput, numberToCurrencyInput, currencyInputToNumber } from '@/utils/currency';
 import { formatIsoToBr, monthRange, shiftDateIso } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
 import type { Expense, ExpenseCategory } from '@/types/database';
@@ -302,8 +302,14 @@ export default function AdminExpensesScreen() {
               label="Valor (R$)"
               value={form.amount}
               onChangeText={(value) => {
-                setForm((current) => ({ ...current, amount: formatCurrencyInput(value) }));
+                setForm((current) => ({ ...current, amount: sanitizeCurrencyInput(value) }));
                 setFieldErrors((current) => ({ ...current, amount: undefined }));
+              }}
+              onBlur={() => {
+                setForm((current) => ({
+                  ...current,
+                  amount: numberToCurrencyInput(currencyInputToNumber(current.amount)),
+                }));
               }}
               placeholder="0,00"
               keyboardType="number-pad"
