@@ -154,8 +154,8 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   logo: {
-    width: 140,
-    height: 140,
+    width: 180,
+    height: 180,
     alignSelf: 'center',
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
