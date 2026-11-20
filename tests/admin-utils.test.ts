@@ -110,6 +110,9 @@ test('buildSalonSettingsPayload valida e monta o payload', () => {
     cancellationFreeHours: '24',
     noShowFineEnabled: true,
     noShowFineAmount: '50,00',
+    loyaltyEnabled: true,
+    loyaltyPointsPerVisit: '1',
+    loyaltyRewardThreshold: '5',
   });
   assert.equal(payload.cleaning_interval_minutes, 10);
   assert.equal(payload.cancellation_free_hours, 24);
@@ -127,6 +130,9 @@ test('buildSalonSettingsPayload recusa multa ativa sem valor', () => {
         cancellationFreeHours: '24',
         noShowFineEnabled: true,
         noShowFineAmount: '',
+        loyaltyEnabled: true,
+        loyaltyPointsPerVisit: '1',
+        loyaltyRewardThreshold: '5',
       }),
     /Defina o valor/,
   );
@@ -140,6 +146,7 @@ test('buildServicePayload valida e monta o payload', () => {
     price: '80,00',
     durationMinutes: '20',
     returnCycleDays: '21',
+    loyaltyPoints: '2',
     isActive: true,
   });
   assert.equal(payload.name, 'Axilas');
@@ -158,6 +165,7 @@ test('buildServicePayload recusa duracao invalida', () => {
         price: '80,00',
         durationMinutes: '0',
         returnCycleDays: '',
+        loyaltyPoints: '1',
         isActive: true,
       }),
     /duração/,

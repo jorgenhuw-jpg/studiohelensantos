@@ -49,6 +49,7 @@ const emptyForm: ServiceFormValues = {
   price: '',
   durationMinutes: '30',
   returnCycleDays: '',
+  loyaltyPoints: '1',
   isActive: true,
 };
 
@@ -127,6 +128,7 @@ export default function AdminServicesScreen() {
       price: service.price > 0 ? formatCurrencyInput(String(Math.round(service.price * 100))) : '',
       durationMinutes: String(service.duration_minutes),
       returnCycleDays: service.return_cycle_days ? String(service.return_cycle_days) : '',
+      loyaltyPoints: String(service.loyalty_points ?? 1),
       isActive: service.is_active,
     });
     setFieldErrors({});
@@ -500,6 +502,23 @@ export default function AdminServicesScreen() {
           leftIcon="refresh-outline"
           hint="Usado no lembrete de retorno da cliente."
           error={fieldErrors.returnCycleDays}
+        />
+
+        <TextField
+          label="Pontos de fidelidade"
+          value={form.loyaltyPoints}
+          onChangeText={(value) => {
+            setForm((current) => ({
+              ...current,
+              loyaltyPoints: value.replace(/\D/g, '').slice(0, 3),
+            }));
+            setFieldErrors((current) => ({ ...current, loyaltyPoints: undefined }));
+          }}
+          placeholder="1"
+          keyboardType="number-pad"
+          leftIcon="gift-outline"
+          hint="Pontos creditados ao concluir um atendimento com este serviço (usado se os pontos por visita forem 0)."
+          error={fieldErrors.loyaltyPoints}
         />
 
         <SwitchRow

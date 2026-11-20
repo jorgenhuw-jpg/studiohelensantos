@@ -22,6 +22,9 @@ export interface SalonSettingsDraft {
   cancellationFreeHours: string;
   noShowFineEnabled: boolean;
   noShowFineAmount: string;
+  loyaltyEnabled: boolean;
+  loyaltyPointsPerVisit: string;
+  loyaltyRewardThreshold: string;
 }
 
 const FALLBACK_DAY: WorkingDayDraft = {
@@ -60,6 +63,9 @@ export function toSalonSettingsDraft(settings: SalonSettings): SalonSettingsDraf
     cancellationFreeHours: String(settings.cancellation_free_hours),
     noShowFineEnabled: settings.no_show_fine_enabled,
     noShowFineAmount: numberToCurrencyInput(settings.no_show_fine_amount),
+    loyaltyEnabled: settings.loyalty_enabled,
+    loyaltyPointsPerVisit: String(settings.loyalty_points_per_visit),
+    loyaltyRewardThreshold: String(settings.loyalty_reward_threshold),
   };
 }
 
@@ -137,6 +143,9 @@ export interface SalonSettingsPayload {
   cancellation_free_hours: number;
   no_show_fine_enabled: boolean;
   no_show_fine_amount: number;
+  loyalty_enabled: boolean;
+  loyalty_points_per_visit: number;
+  loyalty_reward_threshold: number;
 }
 
 /**
@@ -173,6 +182,26 @@ export function buildSalonSettingsPayload(
     throw new FormValidationError('Informe um valor de multa válido.', 'noShowFineAmount');
   }
 
+  const pointsPerVisitRaw = draft.loyaltyPointsPerVisit.trim();
+  const rewardThresholdRaw = draft.loyaltyRewardThreshold.trim();
+
+  if (!/^\d+$/.test(pointsPerVisitRaw)) {
+    throw new FormValidationError('Use apenas números inteiros.', 'loyaltyPointsPerVisit');
+  }
+  if (!/^\d+$/.test(rewardThresholdRaw)) {
+    throw new FormValidationError('Use apenas números inteiros.', 'loyaltyRewardThreshold');
+  }
+
+  const pointsPerVisit = Number(pointsPerVisitRaw);
+  const rewardThreshold = Number(rewardThresholdRaw);
+
+  if (pointsPerVisit < 0 || pointsPerVisit > 100) {
+    throw new FormValidationError('Informe entre 0 e 100 pontos por atendimento.', 'loyaltyPointsPerVisit');
+  }
+  if (rewardThreshold < 1 || rewardThreshold > 1000) {
+    throw new FormValidationError('Informe um marco entre 1 e 1000 pontos.', 'loyaltyRewardThreshold');
+  }
+
   const workingDays = {} as WorkingDays;
 
   for (const day of WEEK_DAYS) {
@@ -196,5 +225,8 @@ export function buildSalonSettingsPayload(
     cancellation_free_hours: cancellation,
     no_show_fine_enabled: draft.noShowFineEnabled,
     no_show_fine_amount: fineAmount,
+    loyalty_enabled: draft.loyaltyEnabled,
+    loyalty_points_per_visit: pointsPerVisit,
+    loyalty_reward_threshold: rewardThreshold,
   };
 }

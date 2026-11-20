@@ -5,6 +5,7 @@ import type {
   BlockedSlot,
   BlockedSlotInsert,
   LoyaltyCard,
+  LoyaltyRedemption,
   Service,
   User,
   Anamnesis,
@@ -247,6 +248,89 @@ export async function adminCancelAppointment(id: string): Promise<void> {
     .eq('id', id);
 
   if (error) throw error;
+}
+
+export async function listRedemptions(
+  status?: 'pending' | 'approved' | 'rejected',
+  clientId?: string,
+): Promise<LoyaltyRedemption[]> {
+  let query = getSupabase()
+    .from('loyalty_redemptions')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (status) {
+    query = query.eq('status', status);
+  }
+  if (clientId) {
+    query = query.eq('client_id', clientId);
+  }
+
+  const { data, error } = await query;
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function approveRedemption(id: string, adminId: string, adminNotes?: string): Promise<LoyaltyRedemption> {
+  const { data: redemption, error: fetchError } = await getSupabase()
+    .from('loyalty_redemptions')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (fetchError) throw fetchError;
+  if (!redemption) throw new Error('Resgate não encontrado.');
+  if (redemption.status !== 'pending') throw new Error('Este resgate já foi resolvido.');
+
+  // Desconta os pontos do cartão da cliente.
+  const { data: card, error: cardError } = await getSupabase()
+    .from('loyalty_cards')
+    .select('*')
+    .eq('client_id', redemption.client_id)
+    .maybeSingle();
+
+  if (cardError) throw cardError;
+  if (!card || card.points < redemption.points_spent) {
+    throw new Error('A cliente não tem pontos suficientes.');
+  }
+
+  await getSupabase()
+    .from('loyalty_cards')
+    .update({ points: card.points - redemption.points_spent })
+    .eq('client_id', redemption.client_id);
+
+  const { data, error } = await getSupabase()
+    .from('loyalty_redemptions')
+    .update({
+      status: 'approved',
+      admin_notes: adminNotes ?? null,
+      resolved_at: new Date().toISOString(),
+      resolved_by: adminId,
+    })
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function rejectRedemption(id: string, adminId: string, adminNotes?: string): Promise<LoyaltyRedemption> {
+  const { data, error } = await getSupabase()
+    .from('loyalty_redemptions')
+    .update({
+      status: 'rejected',
+      admin_notes: adminNotes ?? null,
+      resolved_at: new Date().toISOString(),
+      resolved_by: adminId,
+    })
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data;
 }
 
 export async function adminRescheduleAppointment(

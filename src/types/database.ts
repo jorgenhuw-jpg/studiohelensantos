@@ -68,6 +68,7 @@ export interface Database {
           return_cycle_days: number | null;
           before_after_images: string[];
           is_active: boolean;
+           loyalty_points: number;
           created_at: string;
           updated_at: string;
         };
@@ -81,6 +82,7 @@ export interface Database {
           return_cycle_days?: number | null;
           before_after_images?: string[];
           is_active?: boolean;
+           loyalty_points?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -94,6 +96,7 @@ export interface Database {
           return_cycle_days?: number | null;
           before_after_images?: string[];
           is_active?: boolean;
+           loyalty_points?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -107,6 +110,9 @@ export interface Database {
           cancellation_free_hours: number;
           no_show_fine_enabled: boolean;
           no_show_fine_amount: number;
+           loyalty_enabled: boolean;
+           loyalty_points_per_visit: number;
+           loyalty_reward_threshold: number;
           created_at: string;
           updated_at: string;
         };
@@ -117,6 +123,9 @@ export interface Database {
           cancellation_free_hours?: number;
           no_show_fine_enabled?: boolean;
           no_show_fine_amount?: number;
+           loyalty_enabled?: boolean;
+           loyalty_points_per_visit?: number;
+           loyalty_reward_threshold?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -127,6 +136,9 @@ export interface Database {
           cancellation_free_hours?: number;
           no_show_fine_enabled?: boolean;
           no_show_fine_amount?: number;
+           loyalty_enabled?: boolean;
+           loyalty_points_per_visit?: number;
+           loyalty_reward_threshold?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -373,6 +385,53 @@ export interface Database {
           },
         ];
       };
+      loyalty_redemptions: {
+        Row: {
+          id: string;
+          client_id: string;
+          points_spent: number;
+          reward_description: string;
+          status: 'pending' | 'approved' | 'rejected';
+          admin_notes: string | null;
+          created_at: string;
+          updated_at: string;
+          resolved_at: string | null;
+          resolved_by: string | null;
+        };
+        Insert: {
+          id?: string;
+          client_id: string;
+          points_spent: number;
+          reward_description: string;
+          status?: 'pending' | 'approved' | 'rejected';
+          admin_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+        };
+        Update: {
+          id?: string;
+          client_id?: string;
+          points_spent?: number;
+          reward_description?: string;
+          status?: 'pending' | 'approved' | 'rejected';
+          admin_notes?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'loyalty_redemptions_client_id_fkey';
+            columns: ['client_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -445,6 +504,10 @@ export type AnamnesisUpdate = Tables['anamnesis']['Update'];
 
 export type LoyaltyCard = Tables['loyalty_cards']['Row'];
 export type LoyaltyCardUpdate = Tables['loyalty_cards']['Update'];
+
+export type LoyaltyRedemption = Tables['loyalty_redemptions']['Row'];
+export type LoyaltyRedemptionInsert = Tables['loyalty_redemptions']['Insert'];
+export type LoyaltyRedemptionUpdate = Tables['loyalty_redemptions']['Update'];
 
 export type PushSubscription = Tables['push_subscriptions']['Row'];
 export type PushSubscriptionInsert = Tables['push_subscriptions']['Insert'];

@@ -12,6 +12,7 @@ const service: Service = {
   price: 50,
   duration_minutes: 20,
   return_cycle_days: 21,
+  loyalty_points: 1,
   before_after_images: [],
   is_active: true,
   created_at: '',

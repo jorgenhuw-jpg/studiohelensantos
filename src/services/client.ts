@@ -5,6 +5,7 @@ import type {
   AnamnesisInsert,
   Appointment,
   LoyaltyCard,
+  LoyaltyRedemption,
   Service,
   User,
 } from '@/types/database';
@@ -143,7 +144,34 @@ export async function createMyAppointment(input: {
   return createAppointment(input);
 }
 
-export { getSalonSettings };
-export { SALON_UTC_OFFSET_MINUTES };
-export { dayStartMs };
-export { MS_PER_DAY };
+export async function requestRedemption(rewardDescription: string, pointsSpent: number): Promise<LoyaltyRedemption> {
+  const user = (await getSupabase().auth.getUser()).data.user;
+  if (!user) throw new Error('Sua sessão expirou. Entre novamente.');
+
+  const { data, error } = await getSupabase()
+    .from('loyalty_redemptions')
+    .insert({
+      client_id: user.id,
+      points_spent: pointsSpent,
+      reward_description: rewardDescription,
+    })
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getMyRedemptions(): Promise<LoyaltyRedemption[]> {
+  const user = (await getSupabase().auth.getUser()).data.user;
+  if (!user) return [];
+
+  const { data, error } = await getSupabase()
+    .from('loyalty_redemptions')
+    .select('*')
+    .eq('client_id', user.id)
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data ?? [];
+}

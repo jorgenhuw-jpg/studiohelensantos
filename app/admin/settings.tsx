@@ -298,6 +298,54 @@ export default function AdminSettingsScreen() {
         />
       </Card>
 
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Fidelidade</Text>
+        <SwitchRow
+          label="Fidelidade ativa"
+          description="Quando desativada, nenhum ponto é creditado."
+          value={draft.loyaltyEnabled}
+          onValueChange={(value) =>
+            setDraft((current) =>
+              current ? { ...current, loyaltyEnabled: value } : current,
+            )
+          }
+        />
+        <View style={styles.fieldGroup}>
+          <TextField
+            label="Pontos por atendimento"
+            value={draft.loyaltyPointsPerVisit}
+            onChangeText={(value) =>
+              setDraft((current) =>
+                current
+                  ? { ...current, loyaltyPointsPerVisit: value.replace(/\D/g, '').slice(0, 3) }
+                  : current,
+              )
+            }
+            placeholder="1"
+            keyboardType="number-pad"
+            hint="Use 0 para somar os pontos cadastrados em cada serviço."
+            error={fieldErrors.loyaltyPointsPerVisit}
+            editable={draft.loyaltyEnabled}
+          />
+          <TextField
+            label="Marco de recompensa (pontos)"
+            value={draft.loyaltyRewardThreshold}
+            onChangeText={(value) =>
+              setDraft((current) =>
+                current
+                  ? { ...current, loyaltyRewardThreshold: value.replace(/\D/g, '').slice(0, 4) }
+                  : current,
+              )
+            }
+            placeholder="5"
+            keyboardType="number-pad"
+            hint="Pontos necessários para o próximo nível de recompensa."
+            error={fieldErrors.loyaltyRewardThreshold}
+            editable={draft.loyaltyEnabled}
+          />
+        </View>
+      </Card>
+
       <Button
         title="Salvar configurações"
         size="lg"

@@ -11,6 +11,7 @@ export interface ServiceFormValues {
   price: string;
   durationMinutes: string;
   returnCycleDays: string;
+  loyaltyPoints: string;
   isActive: boolean;
 }
 
@@ -21,6 +22,7 @@ export interface ServicePayload {
   price: number;
   duration_minutes: number;
   return_cycle_days: number | null;
+  loyalty_points: number;
   is_active: boolean;
 }
 
@@ -71,6 +73,16 @@ export function buildServicePayload(values: ServiceFormValues): ServicePayload {
     returnCycleDays = cycle;
   }
 
+  const loyaltyPointsRaw = values.loyaltyPoints.trim() || '1';
+  const loyaltyPoints = Number(loyaltyPointsRaw);
+
+  if (!Number.isInteger(loyaltyPoints) || loyaltyPoints < 0 || loyaltyPoints > 100) {
+    throw new FormValidationError(
+      'Os pontos de fidelidade devem ser um inteiro entre 0 e 100.',
+      'loyaltyPoints',
+    );
+  }
+
   return {
     name,
     category: values.category,
@@ -78,6 +90,7 @@ export function buildServicePayload(values: ServiceFormValues): ServicePayload {
     price,
     duration_minutes: duration,
     return_cycle_days: returnCycleDays,
+    loyalty_points: loyaltyPoints,
     is_active: values.isActive,
   };
 }

@@ -22,7 +22,8 @@ import { Screen } from '@/components/ui/Screen';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { listClients, getClientDetail, saveAnamnesis, updateClientProfile } from '@/services/admin';
+import { useAuth } from '@/store/auth-context';
+import { listClients, getClientDetail, saveAnamnesis, updateClientProfile, listRedemptions, approveRedemption, rejectRedemption } from '@/services/admin';
 import { waiveClientFine } from '@/services/scheduling';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { formatDateBr, formatSalonDateTime } from '@/utils/date';
@@ -33,9 +34,10 @@ import { formatBirthDateInput, isoToBirthDateInput } from '@/utils/date';
 import { formatWhatsapp } from '@/utils/phone';
 import { validateClientProfileForm } from '@/utils/client';
 import { isUniqueViolation } from '@/utils/errors';
-import type { Anamnesis, Appointment, User } from '@/types/database';
+import type { Anamnesis, Appointment, LoyaltyRedemption, User } from '@/types/database';
 
 export default function AdminClientsScreen() {
+  const { profile: adminProfile } = useAuth();
   const [clients, setClients] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export default function AdminClientsScreen() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detail, setDetail] = useState<Awaited<ReturnType<typeof getClientDetail>> | null>(null);
+  const [clientRedemptions, setClientRedemptions] = useState<LoyaltyRedemption[]>([]);
 
   const [anamnesisDraft, setAnamnesisDraft] = useState<{
     uses_acids: boolean;
@@ -124,6 +127,7 @@ export default function AdminClientsScreen() {
     try {
       const result = await getClientDetail(clientId);
       setDetail(result);
+      setClientRedemptions(await listRedemptions(undefined, clientId));
       setAnamnesisDraft({
         uses_acids: result.anamnesis?.uses_acids ?? false,
         allergies: result.anamnesis?.allergies ?? '',
@@ -150,7 +154,31 @@ export default function AdminClientsScreen() {
     setSelectedId(null);
     setDetail(null);
     setDetailError(null);
+    setClientRedemptions([]);
     setEditingAnamnesis(false);
+  }
+
+  async function handleApproveRedemption(id: string) {
+    if (!detail) return;
+    try {
+      await approveRedemption(id, adminProfile?.id ?? '');
+      setSuccess('Resgate aprovado.');
+      setClientRedemptions(await listRedemptions(undefined, detail.user.id));
+      await load();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }
+
+  async function handleRejectRedemption(id: string) {
+    if (!detail) return;
+    try {
+      await rejectRedemption(id, adminProfile?.id ?? '');
+      setSuccess('Resgate recusado.');
+      setClientRedemptions(await listRedemptions(undefined, detail.user.id));
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
   }
 
   async function handleSaveAnamnesis() {
@@ -499,6 +527,65 @@ export default function AdminClientsScreen() {
                   <Text style={styles.statLabel}>Multa pendente</Text>
                 </View>
               </View>
+            </Card>
+
+            <Card style={styles.card}>
+              <View style={styles.cardHeader}>
+                <Text style={styles.cardTitle}>Resgates de fidelidade</Text>
+              </View>
+              {clientRedemptions.length === 0 ? (
+                <Text style={styles.emptyText}>Nenhum resgate solicitado.</Text>
+              ) : (
+                <View style={styles.redemptionList}>
+                  {clientRedemptions.map((redemption) => (
+                    <View key={redemption.id} style={styles.redemptionRow}>
+                      <View style={styles.redemptionInfo}>
+                        <Text style={styles.redemptionDescription} numberOfLines={1}>
+                          {redemption.reward_description}
+                        </Text>
+                        <Text style={styles.redemptionMeta}>
+                          {redemption.points_spent} pontos ·{' '}
+                          {new Date(redemption.created_at).toLocaleDateString('pt-BR')}
+                        </Text>
+                      </View>
+                      <View style={styles.redemptionActions}>
+                        <Badge
+                          label={
+                            redemption.status === 'pending'
+                              ? 'Pendente'
+                              : redemption.status === 'approved'
+                                ? 'Aprovado'
+                                : 'Recusado'
+                          }
+                          tone={
+                            redemption.status === 'pending'
+                              ? 'warning'
+                              : redemption.status === 'approved'
+                                ? 'success'
+                                : 'danger'
+                          }
+                        />
+                        {redemption.status === 'pending' ? (
+                          <View style={styles.redemptionButtons}>
+                            <Button
+                              title="Aprovar"
+                              variant="secondary"
+                              size="md"
+                              onPress={() => void handleApproveRedemption(redemption.id)}
+                            />
+                            <Button
+                              title="Recusar"
+                              variant="ghost"
+                              size="md"
+                              onPress={() => void handleRejectRedemption(redemption.id)}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
             </Card>
 
             <Card style={styles.card}>
@@ -862,6 +949,39 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     fontStyle: 'italic',
+  },
+  redemptionList: {
+    gap: spacing.sm,
+  },
+  redemptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  redemptionInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  redemptionDescription: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  redemptionMeta: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  redemptionActions: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
+  redemptionButtons: {
+    flexDirection: 'row',
+    gap: spacing.xs,
   },
   profileView: {
     gap: spacing.sm,

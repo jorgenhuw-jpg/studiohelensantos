@@ -2,23 +2,28 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Screen } from '@/components/ui/Screen';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
+import { AlertDialog } from '@/components/ui/AlertDialog';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { getMyAnamnesis, getMyLoyalty, saveMyAnamnesis } from '@/services/client';
+import { getMyAnamnesis, getMyLoyalty, saveMyAnamnesis, requestRedemption, getMyRedemptions } from '@/services/client';
+import { getSalonSettings } from '@/services/scheduling';
 import { getErrorMessage } from '@/utils/errors';
-import type { Anamnesis, LoyaltyCard } from '@/types/database';
+import type { Anamnesis, LoyaltyCard, LoyaltyRedemption } from '@/types/database';
 
 export default function ClientLoyaltyScreen() {
   const [loyalty, setLoyalty] = useState<LoyaltyCard | null>(null);
   const [anamnesis, setAnamnesis] = useState<Anamnesis | null>(null);
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSalonSettings>> | null>(null);
+  const [redemptions, setRedemptions] = useState<LoyaltyRedemption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -29,13 +34,27 @@ export default function ClientLoyaltyScreen() {
     skin_observations: '',
   });
 
+  const [redemptionOpen, setRedemptionOpen] = useState(false);
+  const [redemptionDescription, setRedemptionDescription] = useState('');
+  const [redemptionPoints, setRedemptionPoints] = useState('');
+  const [redemptionSaving, setRedemptionSaving] = useState(false);
+  const [redemptionError, setRedemptionError] = useState<string | null>(null);
+  const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
+
   async function load() {
     setLoading(true);
     setError(null);
     try {
-      const [card, ficha] = await Promise.all([getMyLoyalty(), getMyAnamnesis()]);
+      const [card, ficha, salonSettings, redemptionList] = await Promise.all([
+        getMyLoyalty(),
+        getMyAnamnesis(),
+        getSalonSettings(),
+        getMyRedemptions(),
+      ]);
       setLoyalty(card);
       setAnamnesis(ficha);
+      setSettings(salonSettings);
+      setRedemptions(redemptionList);
       setDraft({
         uses_acids: ficha?.uses_acids ?? false,
         allergies: ficha?.allergies ?? '',
@@ -54,11 +73,32 @@ export default function ClientLoyaltyScreen() {
     void load();
   }, []);
 
-  useEffect(() => {
-    if (!success) return;
-    const timeout = setTimeout(() => setSuccess(null), 3000);
-    return () => clearTimeout(timeout);
-  }, [success]);
+  async function handleRedemption() {
+    const pointsSpent = Number(redemptionPoints);
+    if (!redemptionDescription.trim() || !Number.isInteger(pointsSpent) || pointsSpent <= 0) {
+      setRedemptionError('Informe a recompensa e a quantidade de pontos.');
+      return;
+    }
+    if (pointsSpent > points) {
+      setRedemptionError('Você não tem pontos suficientes.');
+      return;
+    }
+
+    setRedemptionSaving(true);
+    setRedemptionError(null);
+    try {
+      await requestRedemption(redemptionDescription.trim(), pointsSpent);
+      setRedemptionOpen(false);
+      setRedemptionDescription('');
+      setRedemptionPoints('');
+      setSuccessDialog({ open: true, message: 'Solicitação de resgate enviada. Aguarde a aprovação do salão.' });
+      await load();
+    } catch (saveError) {
+      setRedemptionError(getErrorMessage(saveError));
+    } finally {
+      setRedemptionSaving(false);
+    }
+  }
 
   async function handleSave() {
     setSaving(true);
@@ -72,7 +112,7 @@ export default function ClientLoyaltyScreen() {
       });
       setAnamnesis(saved);
       setEditing(false);
-      setSuccess('Ficha de anamnese salva.');
+      setSuccessDialog({ open: true, message: 'Ficha de anamnese salva.' });
     } catch (saveError) {
       setError(getErrorMessage(saveError));
     } finally {
@@ -82,7 +122,9 @@ export default function ClientLoyaltyScreen() {
 
   const points = loyalty?.points ?? 0;
   const completed = loyalty?.total_completed ?? 0;
-  const milestone = Math.max(5, Math.ceil((points + 1) / 5) * 5);
+  const loyaltyEnabled = settings?.loyalty_enabled ?? true;
+  const rewardThreshold = settings?.loyalty_reward_threshold ?? 5;
+  const milestone = Math.max(rewardThreshold, Math.ceil((points + 1) / rewardThreshold) * rewardThreshold);
   const progress = Math.min(1, points / milestone);
 
   return (
@@ -93,7 +135,6 @@ export default function ClientLoyaltyScreen() {
         <Text style={styles.subtitle}>Seus pontos e sua ficha de saúde.</Text>
       </View>
 
-      {success ? <ErrorBanner message={success} tone="info" /> : null}
       {error ? <ErrorBanner message={error} onRetry={() => void load()} /> : null}
 
       {loading ? (
@@ -135,9 +176,67 @@ export default function ClientLoyaltyScreen() {
             </View>
 
             <Text style={styles.hint}>
-              Cada atendimento concluído credita 1 ponto. Pontos podem ser trocados
-              por benefícios no salão — pergunte na recepção.
+              Cada atendimento concluído credita pontos. Pontos podem ser trocados
+              por benefícios no salão.
             </Text>
+
+            {loyaltyEnabled ? (
+              <Button
+                title="Trocar pontos"
+                variant="secondary"
+                disabled={points <= 0}
+                onPress={() => {
+                  setRedemptionDescription('');
+                  setRedemptionPoints('');
+                  setRedemptionError(null);
+                  setRedemptionOpen(true);
+                }}
+              />
+            ) : (
+              <Text style={styles.hint}>A fidelidade está desativada no momento.</Text>
+            )}
+          </Card>
+
+          <Card style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Ionicons name="receipt-outline" size={22} color={colors.primary} />
+              <Text style={styles.cardTitle}>Meus resgates</Text>
+            </View>
+            {redemptions.length === 0 ? (
+              <Text style={styles.emptyText}>Nenhum resgate solicitado.</Text>
+            ) : (
+              <View style={styles.redemptionList}>
+                {redemptions.map((redemption) => (
+                  <View key={redemption.id} style={styles.redemptionRow}>
+                    <View style={styles.redemptionInfo}>
+                      <Text style={styles.redemptionDescription} numberOfLines={1}>
+                        {redemption.reward_description}
+                      </Text>
+                      <Text style={styles.redemptionMeta}>
+                        {redemption.points_spent} pontos ·{' '}
+                        {new Date(redemption.created_at).toLocaleDateString('pt-BR')}
+                      </Text>
+                    </View>
+                    <Badge
+                      label={
+                        redemption.status === 'pending'
+                          ? 'Pendente'
+                          : redemption.status === 'approved'
+                            ? 'Aprovado'
+                            : 'Recusado'
+                      }
+                      tone={
+                        redemption.status === 'pending'
+                          ? 'warning'
+                          : redemption.status === 'approved'
+                            ? 'success'
+                            : 'danger'
+                      }
+                    />
+                  </View>
+                ))}
+              </View>
+            )}
           </Card>
 
           <Card style={styles.card}>
@@ -234,6 +333,49 @@ export default function ClientLoyaltyScreen() {
           </Card>
         </>
       )}
+      <ModalSheet
+        visible={redemptionOpen}
+        title="Trocar pontos"
+        subtitle="Solicite um resgate de pontos por um benefício."
+        onClose={() => setRedemptionOpen(false)}
+        footer={
+          <Button
+            title="Solicitar resgate"
+            size="lg"
+            loading={redemptionSaving}
+            disabled={redemptionSaving}
+            onPress={() => void handleRedemption()}
+          />
+        }
+      >
+        {redemptionError ? <ErrorBanner message={redemptionError} /> : null}
+        <TextField
+          label="Benefício desejado"
+          value={redemptionDescription}
+          onChangeText={setRedemptionDescription}
+          placeholder="Ex.: 1 design de sobrancelha grátis"
+          autoCapitalize="sentences"
+          required
+        />
+        <TextField
+          label="Pontos a usar"
+          value={redemptionPoints}
+          onChangeText={(value) => setRedemptionPoints(value.replace(/\D/g, '').slice(0, 5))}
+          placeholder={`Máximo: ${points}`}
+          keyboardType="number-pad"
+          leftIcon="gift-outline"
+          required
+        />
+        <Text style={styles.hint}>Saldo atual: {points} pontos.</Text>
+      </ModalSheet>
+
+      <AlertDialog
+        visible={successDialog.open}
+        title="Resgate solicitado"
+        message={successDialog.message}
+        onClose={() => setSuccessDialog({ open: false, message: '' })}
+      />
+
     </Screen>
   );
 }
@@ -376,5 +518,30 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     color: colors.textMuted,
     fontStyle: 'italic',
+  },
+  redemptionList: {
+    gap: spacing.sm,
+  },
+  redemptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  redemptionInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  redemptionDescription: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  redemptionMeta: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
 });
