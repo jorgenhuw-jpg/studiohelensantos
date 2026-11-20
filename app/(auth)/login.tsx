@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { BrandMark } from '@/components/brand/BrandMark';
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
@@ -80,6 +80,13 @@ export default function LoginScreen() {
     <Screen scroll centered keyboardAvoiding>
       <BrandMark subtitle="Depilação & Design de Sobrancelhas" />
 
+      <Image
+        source={require('../../assets/Logo2.jpeg')}
+        style={styles.logo}
+        resizeMode="contain"
+        accessibilityLabel="Logo Studio Helen Santos"
+      />
+
       <View style={styles.intro}>
         <Text style={styles.title}>Bem-vinda!</Text>
         <Text style={styles.subtitle}>
@@ -146,8 +153,15 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  logo: {
+    width: 140,
+    height: 140,
+    alignSelf: 'center',
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
   intro: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
     gap: spacing.sm,
   },
   title: {
