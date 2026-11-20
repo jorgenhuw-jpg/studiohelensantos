@@ -147,6 +147,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     fontSize: fontSize.md,
     color: colors.text,
+    textAlign: 'left',
+    writingDirection: 'ltr',
+    textAlignVertical: 'center',
   },
   hint: {
     fontSize: fontSize.xs,
