@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
@@ -11,8 +11,23 @@ import { Screen } from '@/components/ui/Screen';
 import { LOYALTY_TERMS_VERSION } from '@/constants/business';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { acceptLoyaltyTerms } from '@/services/client';
+import { fetchLoyaltyLevels } from '@/services/loyalty-levels';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
+import { DEFAULT_LOYALTY_LEVELS, type LoyaltyLevel } from '@/utils/loyalty';
+
+function buildLevelRule(levels: readonly LoyaltyLevel[]): string {
+  const names = levels.map((level) => {
+    const range = level.max === null ? `a partir de ${level.min}` : `${level.min} a ${level.max}`;
+    return `${level.name} (${range} pontos)`;
+  });
+  const list =
+    names.length > 1
+      ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`
+      : names[0] ?? 'Bronze (1 a 20 pontos)';
+
+  return `${list}. Cada nível tem uma cor própria. O nível é calculado pelo total de pontos conquistados e nunca diminui, mesmo após uma troca.`;
+}
 
 const RULES = [
   {
@@ -37,7 +52,7 @@ const RULES = [
   },
   {
     title: 'Seus níveis',
-    text: 'Bronze (1 a 20 pontos), Prata (21 a 50), Ouro (51 a 100), Diamante (101 a 200) e Lilás Premium (a partir de 201). Cada nível tem uma cor própria. O nível é calculado pelo total de pontos conquistados e nunca diminui, mesmo após uma troca.',
+    text: '', // preenchido com os níveis configurados no banco
   },
   {
     title: 'Cancelamento',
@@ -60,6 +75,19 @@ export default function LoyaltyTermsScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [levels, setLevels] = useState<readonly LoyaltyLevel[]>(DEFAULT_LOYALTY_LEVELS);
+
+  useEffect(() => {
+    fetchLoyaltyLevels()
+      .then((configured) => {
+        if (configured.length > 0) setLevels(configured);
+      })
+      .catch(() => {
+        // Se a tabela ainda não existir, mantém os níveis padrão do app.
+      });
+  }, []);
+
+  const levelRuleText = buildLevelRule(levels);
 
   async function handleConfirm() {
     if (!checked || saving) return;
@@ -105,7 +133,9 @@ export default function LoyaltyTermsScreen() {
             <Text style={styles.ruleTitle}>
               {index + 1}. {rule.title}
             </Text>
-            <Text style={styles.ruleText}>{rule.text}</Text>
+            <Text style={styles.ruleText}>
+              {rule.title === 'Seus níveis' ? levelRuleText : rule.text}
+            </Text>
           </View>
         ))}
       </Card>

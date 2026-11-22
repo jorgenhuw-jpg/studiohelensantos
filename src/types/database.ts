@@ -450,6 +450,68 @@ export interface Database {
           },
         ];
       };
+      /** Níveis do ranking editáveis pelo Admin Manager — database/10_admin_manager.sql */
+      loyalty_levels: {
+        Row: {
+          min_points: number;
+          max_points: number | null;
+          name: string;
+          color: string;
+          soft_color: string;
+          next_min: number | null;
+        };
+        Insert: {
+          min_points: number;
+          max_points?: number | null;
+          name: string;
+          color: string;
+          soft_color: string;
+          next_min?: number | null;
+        };
+        Update: {
+          min_points?: number;
+          max_points?: number | null;
+          name?: string;
+          color?: string;
+          soft_color?: string;
+          next_min?: number | null;
+        };
+        Relationships: [];
+      };
+      /** Registro das ações privilegiadas — database/10_admin_manager.sql */
+      admin_audit_log: {
+        Row: {
+          id: number;
+          actor_id: string | null;
+          actor_email: string | null;
+          action: string;
+          target_type: string | null;
+          target_id: string | null;
+          details: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: number;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          action: string;
+          target_type?: string | null;
+          target_id?: string | null;
+          details?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: number;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          action?: string;
+          target_type?: string | null;
+          target_id?: string | null;
+          details?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -474,9 +536,46 @@ export interface Database {
         Args: { p_version: string };
         Returns: undefined;
       };
+      /** Admin Manager (nível mais alto) — database/10_admin_manager.sql */
+      is_manager: {
+        Args: never;
+        Returns: boolean;
+      };
+      set_user_role: {
+        Args: { p_user_id: string; p_role: Database['public']['Enums']['user_role'] };
+        Returns: undefined;
+      };
+      set_test_loyalty_points: {
+        Args: { p_client_id: string; p_points: number; p_total_earned: number };
+        Returns: undefined;
+      };
+      save_loyalty_level: {
+        Args: {
+          p_min_points: number;
+          p_max_points: number | null;
+          p_name: string;
+          p_color: string;
+          p_soft_color: string;
+          p_next_min: number | null;
+        };
+        Returns: undefined;
+      };
+      delete_loyalty_level: {
+        Args: { p_min_points: number };
+        Returns: undefined;
+      };
+      record_admin_action: {
+        Args: {
+          p_action: string;
+          p_target_type?: string | null;
+          p_target_id?: string | null;
+          p_details?: Json;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
-      user_role: 'client' | 'admin';
+      user_role: 'client' | 'admin' | 'admin_manager';
       appointment_status:
         | 'scheduled'
         | 'confirmed'
@@ -531,6 +630,10 @@ export type LoyaltyCardUpdate = Tables['loyalty_cards']['Update'];
 export type LoyaltyRedemption = Tables['loyalty_redemptions']['Row'];
 export type LoyaltyRedemptionInsert = Tables['loyalty_redemptions']['Insert'];
 export type LoyaltyRedemptionUpdate = Tables['loyalty_redemptions']['Update'];
+
+/** Nível do ranking vindo do banco (configurável pelo Admin Manager). */
+export type LoyaltyLevelRow = Tables['loyalty_levels']['Row'];
+export type AdminAuditLog = Tables['admin_audit_log']['Row'];
 
 export type PushSubscription = Tables['push_subscriptions']['Row'];
 export type PushSubscriptionInsert = Tables['push_subscriptions']['Insert'];

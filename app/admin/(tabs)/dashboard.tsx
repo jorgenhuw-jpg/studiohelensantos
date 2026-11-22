@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ManagerToolsButton } from '@/components/ui/ManagerToolsButton';
 import { Screen } from '@/components/ui/Screen';
 import { StatCard } from '@/components/ui/StatCard';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
@@ -57,9 +58,12 @@ export default function AdminDashboardScreen() {
   return (
     <Screen scroll>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>STUDIO HELEN SANTOS</Text>
-        <Text style={styles.title}>Dashboard financeiro</Text>
-        <Text style={styles.subtitle}>Conectada como {profile?.email ?? 'administradora'}</Text>
+        <View style={styles.headerText}>
+          <Text style={styles.eyebrow}>STUDIO HELEN SANTOS</Text>
+          <Text style={styles.title}>Dashboard financeiro</Text>
+          <Text style={styles.subtitle}>Conectada como {profile?.email ?? 'administradora'}</Text>
+        </View>
+        <ManagerToolsButton />
       </View>
 
       <View style={styles.periodRow}>
@@ -185,8 +189,15 @@ export default function AdminDashboardScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    gap: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
     marginBottom: spacing.lg,
+  },
+  headerText: {
+    flex: 1,
+    gap: spacing.xs,
   },
   eyebrow: {
     fontSize: 11,

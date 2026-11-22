@@ -17,7 +17,7 @@ import { formatCpf, isValidCpf, onlyDigits } from '@/utils/cpf';
 import { birthDateToIso, formatBirthDateInput, isoToBirthDateInput } from '@/utils/date';
 import { getErrorMessage, isUniqueViolation } from '@/utils/errors';
 import { formatWhatsapp, isValidWhatsapp } from '@/utils/phone';
-import { isProfileComplete } from '@/utils/profile';
+import { isAdminRole, isProfileComplete } from '@/utils/profile';
 
 interface FieldErrors {
   name?: string;
@@ -78,7 +78,7 @@ export default function CompleteProfileScreen() {
     return <LoadingScreen message="Carregando seu perfil..." />;
   }
 
-  if (profile.role === 'admin') {
+  if (isAdminRole(profile.role)) {
     return <Redirect href="/admin" />;
   }
 

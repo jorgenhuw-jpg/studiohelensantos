@@ -1,4 +1,4 @@
-import type { User } from '@/types/database';
+import type { User, UserRole } from '@/types/database';
 import { isValidCpf, onlyDigits } from '@/utils/cpf';
 
 export type AppRoute = '/login' | '/complete-profile' | '/client' | '/admin';
@@ -18,9 +18,27 @@ export function isProfileComplete(profile: User | null): boolean {
   );
 }
 
+/** Perfis com acesso ao painel administrativo (Administradora e Admin Manager). */
+export function isAdminRole(role: UserRole | null | undefined): boolean {
+  return role === 'admin' || role === 'admin_manager';
+}
+
+/** Somente o Admin Manager acessa as ferramentas exclusivas. */
+export function isManagerRole(role: UserRole | null | undefined): boolean {
+  return role === 'admin_manager';
+}
+
+/** Nome amigável do perfil exibido na interface. */
+export function getRoleLabel(role: UserRole | null | undefined): string {
+  if (role === 'admin_manager') return 'Admin Manager';
+  if (role === 'admin') return 'Administradora';
+  if (role === 'client') return 'Cliente';
+  return 'Sem perfil';
+}
+
 /** Rota inicial de acordo com o estado de autenticação/perfil. */
 export function resolveAppRoute(profile: User | null): AppRoute {
   if (!profile) return '/login';
-  if (profile.role === 'admin') return '/admin';
+  if (isAdminRole(profile.role)) return '/admin';
   return isProfileComplete(profile) ? '/client' : '/complete-profile';
 }

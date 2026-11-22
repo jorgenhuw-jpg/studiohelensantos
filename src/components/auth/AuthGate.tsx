@@ -5,11 +5,11 @@ import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { useAuth } from '@/store/auth-context';
 import type { UserRole } from '@/types/database';
-import { isProfileComplete } from '@/utils/profile';
+import { isAdminRole, isProfileComplete } from '@/utils/profile';
 
 interface AuthGateProps {
-  /** Perfil exigido para acessar as rotas protegidas. */
-  role: UserRole;
+  /** Perfil ou perfis exigidos para acessar as rotas protegidas. */
+  role: UserRole | readonly UserRole[];
   children: ReactNode;
 }
 
@@ -36,8 +36,11 @@ export function AuthGate({ role, children }: AuthGateProps) {
     return <LoadingScreen brand message="Iniciando..." />;
   }
 
+  const allowedRoles: readonly UserRole[] = Array.isArray(role) ? role : [role];
+  const isAdminGate = allowedRoles.some((item) => isAdminRole(item));
+
   if (!session) {
-    const href: RedirectHref = role === 'admin' ? '/admin-login' : '/login';
+    const href: RedirectHref = isAdminGate ? '/admin-login' : '/login';
     return <Redirect href={href} />;
   }
 
@@ -55,12 +58,12 @@ export function AuthGate({ role, children }: AuthGateProps) {
     return <LoadingScreen message="Carregando seu perfil..." />;
   }
 
-  if (profile.role !== role) {
-    const href: RedirectHref = profile.role === 'admin' ? '/admin' : '/client';
+  if (!allowedRoles.includes(profile.role)) {
+    const href: RedirectHref = isAdminRole(profile.role) ? '/admin' : '/client';
     return <Redirect href={href} />;
   }
 
-  if (role === 'client' && !isProfileComplete(profile)) {
+  if (allowedRoles.includes('client') && !isProfileComplete(profile)) {
     return <Redirect href="/complete-profile" />;
   }
 

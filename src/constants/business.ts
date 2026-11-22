@@ -50,7 +50,7 @@ export const EXPENSE_CATEGORIES: readonly ExpenseCategory[] = [
   'Outros',
 ] as const;
 
-export const USER_ROLES: readonly UserRole[] = ['client', 'admin'] as const;
+export const USER_ROLES: readonly UserRole[] = ['client', 'admin', 'admin_manager'] as const;
 
 export const APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   'scheduled',

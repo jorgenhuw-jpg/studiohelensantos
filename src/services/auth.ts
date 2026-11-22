@@ -5,6 +5,7 @@ import 'react-native-url-polyfill/auto';
 
 import { getSupabase } from '@/lib/supabase';
 import type { User } from '@/types/database';
+import { isAdminRole } from '@/utils/profile';
 
 import { fetchProfile } from './users';
 
@@ -138,7 +139,7 @@ export async function signInAdminWithPassword(
     throw new Error('Perfil não encontrado. Verifique se o banco foi configurado.');
   }
 
-  if (profile.role !== 'admin') {
+  if (!isAdminRole(profile.role)) {
     await supabase.auth.signOut();
     throw new Error('Esta conta não tem acesso ao painel da administradora.');
   }

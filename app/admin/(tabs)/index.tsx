@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ManagerToolsButton } from '@/components/ui/ManagerToolsButton';
 import { Screen } from '@/components/ui/Screen';
 import { StatCard } from '@/components/ui/StatCard';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
@@ -137,6 +138,7 @@ export default function AdminAgendaScreen() {
         subtitle={formatAgendaDate(date)}
         right={
           <>
+            <ManagerToolsButton />
             <HeaderIconButton
               icon="log-out-outline"
               accessibilityLabel="Sair da conta"

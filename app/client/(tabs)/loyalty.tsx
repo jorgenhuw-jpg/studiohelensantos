@@ -13,15 +13,18 @@ import { TextField } from '@/components/ui/TextField';
 import { LOYALTY_TERMS_VERSION } from '@/constants/business';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { getMyAnamnesis, getMyLoyalty, saveMyAnamnesis } from '@/services/client';
+import { fetchLoyaltyLevels } from '@/services/loyalty-levels';
 import { getSalonSettings } from '@/services/scheduling';
 import { useAuth } from '@/store/auth-context';
 import {
+  DEFAULT_LOYALTY_LEVELS,
   getLoyaltyLevel,
   getLoyaltyLevelColor,
   getLoyaltyLevelSoftColor,
   getLoyaltyProgress,
   getNextLoyaltyLevel,
   getPointsToNextLevel,
+  type LoyaltyLevel,
 } from '@/utils/loyalty';
 import { getErrorMessage } from '@/utils/errors';
 import type { Anamnesis, LoyaltyCard } from '@/types/database';
@@ -33,6 +36,7 @@ export default function ClientLoyaltyScreen() {
   const [loyalty, setLoyalty] = useState<LoyaltyCard | null>(null);
   const [anamnesis, setAnamnesis] = useState<Anamnesis | null>(null);
   const [settings, setSettings] = useState<Awaited<ReturnType<typeof getSalonSettings>> | null>(null);
+  const [levels, setLevels] = useState<readonly LoyaltyLevel[]>(DEFAULT_LOYALTY_LEVELS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
@@ -61,6 +65,13 @@ export default function ClientLoyaltyScreen() {
       setLoyalty(card);
       setAnamnesis(ficha);
       setSettings(salonSettings);
+
+      try {
+        const configuredLevels = await fetchLoyaltyLevels();
+        if (configuredLevels.length > 0) setLevels(configuredLevels);
+      } catch {
+        // Se a tabela de níveis ainda não existir, mantém os padrão do app.
+      }
       setDraft({
         uses_acids: ficha?.uses_acids ?? false,
         allergies: ficha?.allergies ?? '',
@@ -102,12 +113,12 @@ export default function ClientLoyaltyScreen() {
   const points = loyalty?.points ?? 0;
   const completed = loyalty?.total_completed ?? 0;
   const totalEarned = loyalty?.total_points_earned ?? points;
-  const level = getLoyaltyLevel(totalEarned);
-  const levelColor = getLoyaltyLevelColor(totalEarned);
-  const levelSoftColor = getLoyaltyLevelSoftColor(totalEarned);
-  const nextLevel = getNextLoyaltyLevel(totalEarned);
-  const progress = getLoyaltyProgress(totalEarned);
-  const pointsToNext = getPointsToNextLevel(totalEarned);
+  const level = getLoyaltyLevel(totalEarned, levels);
+  const levelColor = getLoyaltyLevelColor(totalEarned, levels);
+  const levelSoftColor = getLoyaltyLevelSoftColor(totalEarned, levels);
+  const nextLevel = getNextLoyaltyLevel(totalEarned, levels);
+  const progress = getLoyaltyProgress(totalEarned, levels);
+  const pointsToNext = getPointsToNextLevel(totalEarned, levels);
   const loyaltyEnabled = settings?.loyalty_enabled ?? true;
   const termsAccepted =
     Boolean(profile?.loyalty_terms_accepted_at) &&

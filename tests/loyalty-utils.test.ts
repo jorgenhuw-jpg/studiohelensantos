@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  DEFAULT_LOYALTY_LEVELS,
+  fromLoyaltyLevelRows,
   getLoyaltyLevel,
   getLoyaltyLevelColor,
   getLoyaltyLevelLabel,
@@ -51,4 +53,36 @@ test('cada nível tem cor própria', () => {
   // Sem nível usa cor neutra.
   assert.equal(getLoyaltyLevelColor(0), '#7B7186');
   assert.equal(getLoyaltyLevelSoftColor(0), '#F3ECFA');
+});
+
+test('níveis configuráveis pelo banco substituem os padrão', () => {
+  const custom = fromLoyaltyLevelRows([
+    {
+      min_points: 1,
+      max_points: 10,
+      name: 'Iniciante',
+      color: '#111111',
+      soft_color: '#EEEEEE',
+      next_min: null,
+    },
+    {
+      min_points: 11,
+      max_points: null,
+      name: 'Mestre',
+      color: '#222222',
+      soft_color: '#FFFFFF',
+      next_min: null,
+    },
+  ]);
+
+  // next_min ausente é inferido pela próxima faixa.
+  assert.equal(custom[0].nextMin, 11);
+  assert.equal(getLoyaltyLevelLabel(5, custom), 'Iniciante');
+  assert.equal(getLoyaltyLevelColor(5, custom), '#111111');
+  assert.equal(getNextLoyaltyLevel(5, custom)?.name, 'Mestre');
+  assert.equal(getPointsToNextLevel(5, custom), 6);
+
+  // Sem informar níveis, continua usando os padrão do app.
+  assert.equal(getLoyaltyLevelLabel(5), 'Bronze');
+  assert.equal(DEFAULT_LOYALTY_LEVELS.length, 5);
 });

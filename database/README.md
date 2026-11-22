@@ -17,6 +17,8 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 6 | `06_push.sql` | Tabela `push_subscriptions` (Web Push) com RLS por usuário |
 | 7 | `07_push_cron.sql` | Colunas de lembrete em `appointments`, extensões pg_cron/pg_net e agendamento da Edge Function |
 | 8 | `08_loyalty.sql` | Fidelidade configurável (colunas em `salon_settings` e `services`) + tabela `loyalty_redemptions` + gatilho atualizado |
+| 9 | `09_loyalty_discount.sql` | Desconto direto no agendamento, total histórico de pontos, aceite das regras e limites de troca |
+| 10 | `10_admin_manager.sql` | Hierarquia `admin_manager > admin > client`, níveis do ranking editáveis, ferramenta de teste e log de auditoria |
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
@@ -25,7 +27,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os 8 scripts na ordem acima.
+2. Rode os 10 scripts na ordem acima.
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
