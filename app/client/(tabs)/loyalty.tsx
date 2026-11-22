@@ -17,6 +17,8 @@ import { getSalonSettings } from '@/services/scheduling';
 import { useAuth } from '@/store/auth-context';
 import {
   getLoyaltyLevel,
+  getLoyaltyLevelColor,
+  getLoyaltyLevelSoftColor,
   getLoyaltyProgress,
   getNextLoyaltyLevel,
   getPointsToNextLevel,
@@ -101,6 +103,8 @@ export default function ClientLoyaltyScreen() {
   const completed = loyalty?.total_completed ?? 0;
   const totalEarned = loyalty?.total_points_earned ?? points;
   const level = getLoyaltyLevel(totalEarned);
+  const levelColor = getLoyaltyLevelColor(totalEarned);
+  const levelSoftColor = getLoyaltyLevelSoftColor(totalEarned);
   const nextLevel = getNextLoyaltyLevel(totalEarned);
   const progress = getLoyaltyProgress(totalEarned);
   const pointsToNext = getPointsToNextLevel(totalEarned);
@@ -131,12 +135,14 @@ export default function ClientLoyaltyScreen() {
               <Text style={styles.cardTitle}>Cartão fidelidade</Text>
             </View>
 
-            <View style={styles.levelRow}>
+            <View style={[styles.levelRow, { backgroundColor: levelSoftColor }]}>
               <View>
                 <Text style={styles.levelLabel}>Seu nível</Text>
-                <Text style={styles.levelValue}>{level?.name ?? 'Sem nível'}</Text>
+                <Text style={[styles.levelValue, { color: levelColor }]}>
+                  {level?.name ?? 'Sem nível'}
+                </Text>
               </View>
-              <Ionicons name="sparkles-outline" size={26} color={colors.accentDark} />
+              <Ionicons name="sparkles-outline" size={26} color={levelColor} />
             </View>
 
             <View style={styles.pointsRow}>
@@ -145,13 +151,26 @@ export default function ClientLoyaltyScreen() {
             </View>
 
             <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${progress * 100}%`, backgroundColor: levelColor },
+                ]}
+              />
             </View>
 
             <Text style={styles.progressText}>
-              {nextLevel
-                ? `${pointsToNext} ponto(s) para o nível ${nextLevel.name}.`
-                : 'Você está no último nível. Parabéns!'}
+              {nextLevel ? (
+                <>
+                  {pointsToNext} ponto(s) para o nível{' '}
+                  <Text style={[styles.nextLevelName, { color: nextLevel.color }]}>
+                    {nextLevel.name}
+                  </Text>
+                  .
+                </>
+              ) : (
+                'Você está no último nível. Parabéns!'
+              )}
             </Text>
 
             <View style={styles.statsRow}>
@@ -363,6 +382,9 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     fontWeight: '700',
     color: colors.accentDark,
+  },
+  nextLevelName: {
+    fontWeight: '700',
   },
   termsRow: {
     flexDirection: 'row',

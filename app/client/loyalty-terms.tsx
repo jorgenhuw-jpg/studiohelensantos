@@ -37,7 +37,7 @@ const RULES = [
   },
   {
     title: 'Seus níveis',
-    text: 'Prata (1 a 20 pontos), Bronze (21 a 50), Ouro (51 a 100), Diamante (101 a 200) e Lilás Premium (a partir de 201). O nível é calculado pelo total de pontos conquistados e nunca diminui, mesmo após uma troca.',
+    text: 'Bronze (1 a 20 pontos), Prata (21 a 50), Ouro (51 a 100), Diamante (101 a 200) e Lilás Premium (a partir de 201). Cada nível tem uma cor própria. O nível é calculado pelo total de pontos conquistados e nunca diminui, mesmo após uma troca.',
   },
   {
     title: 'Cancelamento',

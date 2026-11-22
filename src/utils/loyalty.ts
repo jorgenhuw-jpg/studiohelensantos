@@ -4,15 +4,30 @@ export interface LoyaltyLevel {
   min: number;
   max: number | null;
   nextMin: number | null;
+  /** Cor principal do nível (nome, ícone e barra de progresso). */
+  color: string;
+  /** Cor de fundo suave usada no destaque do nível. */
+  softColor: string;
 }
 
 const LEVELS: readonly LoyaltyLevel[] = [
-  { name: 'Prata', min: 1, max: 20, nextMin: 21 },
-  { name: 'Bronze', min: 21, max: 50, nextMin: 51 },
-  { name: 'Ouro', min: 51, max: 100, nextMin: 101 },
-  { name: 'Diamante', min: 101, max: 200, nextMin: 201 },
-  { name: 'Lilás Premium', min: 201, max: null, nextMin: null },
+  { name: 'Bronze', min: 1, max: 20, nextMin: 21, color: '#A97142', softColor: '#F4E7DC' },
+  { name: 'Prata', min: 21, max: 50, nextMin: 51, color: '#7A869A', softColor: '#ECEFF3' },
+  { name: 'Ouro', min: 51, max: 100, nextMin: 101, color: '#C9A227', softColor: '#F7EDCB' },
+  { name: 'Diamante', min: 101, max: 200, nextMin: 201, color: '#4A90C2', softColor: '#E4F0F8' },
+  {
+    name: 'Lilás Premium',
+    min: 201,
+    max: null,
+    nextMin: null,
+    color: '#8E6BB1',
+    softColor: '#EADEF6',
+  },
 ];
+
+/** Cor neutra usada antes da cliente conquistar o primeiro ponto. */
+const NEUTRAL_COLOR = '#7B7186';
+const NEUTRAL_SOFT_COLOR = '#F3ECFA';
 
 /** Retorna o nível pelo total histórico de pontos conquistados. */
 export function getLoyaltyLevel(totalPoints: number): LoyaltyLevel | null {
@@ -21,6 +36,16 @@ export function getLoyaltyLevel(totalPoints: number): LoyaltyLevel | null {
     LEVELS.find((level) => totalPoints <= (level.max ?? Number.POSITIVE_INFINITY)) ??
     LEVELS[LEVELS.length - 1]
   );
+}
+
+/** Cor do nível atual (neutra quando ainda não há pontos). */
+export function getLoyaltyLevelColor(totalPoints: number): string {
+  return getLoyaltyLevel(totalPoints)?.color ?? NEUTRAL_COLOR;
+}
+
+/** Cor de fundo suave do nível atual (neutra quando ainda não há pontos). */
+export function getLoyaltyLevelSoftColor(totalPoints: number): string {
+  return getLoyaltyLevel(totalPoints)?.softColor ?? NEUTRAL_SOFT_COLOR;
 }
 
 /** Retorna o próximo nível, ou null quando a cliente já está no último. */
