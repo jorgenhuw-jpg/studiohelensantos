@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,13 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/store/auth-context';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
+
+function formatPhotoBytes(bytes: number | null): string {
+  if (!bytes) return 'não informado';
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.round(bytes / 1024)} KB`;
+}
 import {
   getClientServices,
   getBookingAvailability,
@@ -31,6 +39,13 @@ import {
 } from '@/services/client';
 import { listCategoryNames } from '@/services/categories';
 import { signServiceImages } from '@/services/service-images';
+import {
+  describePhotoCheck,
+  getPhotoDiagnosticsEnabled,
+  inspectPhotoUrl,
+  redactPhotoUrl,
+  type PhotoUrlCheck,
+} from '@/services/photo-diagnostics';
 import { formatCurrencyBRL } from '@/utils/currency';
 import {
   formatAgendaDate,
@@ -85,13 +100,22 @@ export default function ClientBookingScreen() {
 
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoDiagnosticsOn, setPhotoDiagnosticsOn] = useState(false);
+  const [photoCheck, setPhotoCheck] = useState<PhotoUrlCheck | null>(null);
+  const [photoNote, setPhotoNote] = useState<string | null>(null);
+  const [photoCsp, setPhotoCsp] = useState<string | null>(null);
+  const photoRequestRef = useRef(0);
   const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
     open: false,
     message: '',
   });
 
   function openPhotoPreview(url: string) {
+    const requestId = ++photoRequestRef.current;
     setPhotoError(null);
+    setPhotoCheck(null);
+    setPhotoNote(null);
+    setPhotoCsp(null);
     setPhotoPreview(url);
 
     // A URL pode ter expirado desde o carregamento da vitrine: renova antes de
@@ -99,15 +123,28 @@ export default function ClientBookingScreen() {
     void (async () => {
       const [signed] = await signServiceImages([{ before_after_images: [url] }]);
       const fresh = signed.before_after_images?.[0];
+      if (photoRequestRef.current !== requestId) return;
+
       if (fresh) {
+        setPhotoNote(fresh === url ? 'Não foi possível gerar uma URL nova.' : null);
         setPhotoPreview((current) => (current === url ? fresh : current));
+      } else {
+        setPhotoNote('Não foi possível gerar a URL da foto.');
+      }
+
+      if (photoDiagnosticsOn && fresh) {
+        setPhotoCheck(await inspectPhotoUrl(fresh));
       }
     })();
   }
 
   function closePhotoPreview() {
+    photoRequestRef.current += 1;
     setPhotoPreview(null);
     setPhotoError(null);
+    setPhotoCheck(null);
+    setPhotoNote(null);
+    setPhotoCsp(null);
   }
 
   useEffect(() => {
@@ -118,10 +155,12 @@ export default function ClientBookingScreen() {
     Promise.all([
       getClientServices(),
       listCategoryNames().catch(() => [...SERVICE_CATEGORIES]),
+      getPhotoDiagnosticsEnabled().catch(() => false),
     ])
-      .then(([list, categoryList]) => {
+      .then(([list, categoryList, diagnosticsEnabled]) => {
         if (!active) return;
         setServices(list);
+        setPhotoDiagnosticsOn(diagnosticsEnabled);
         // Categorias desativadas continuam válidas para serviços já ativos.
         const names = new Set<string>(
           categoryList.length > 0 ? categoryList : [...SERVICE_CATEGORIES],
@@ -140,6 +179,24 @@ export default function ClientBookingScreen() {
       active = false;
     };
   }, []);
+
+  // CSP bloqueia a imagem no navegador antes do `onError` do <Image>: captura
+  // a violação diretamente quando o diagnóstico está ligado.
+  useEffect(() => {
+    if (!photoDiagnosticsOn || photoPreview === null || Platform.OS !== 'web') return;
+    if (typeof document === 'undefined') return;
+
+    const handler = (event: Event) => {
+      const violation = event as SecurityPolicyViolationEvent;
+      if (!violation.blockedURI) return;
+      setPhotoCsp(
+        `${violation.effectiveDirective || 'CSP'}: ${redactPhotoUrl(violation.blockedURI)}`,
+      );
+    };
+
+    document.addEventListener('securitypolicyviolation', handler);
+    return () => document.removeEventListener('securitypolicyviolation', handler);
+  }, [photoDiagnosticsOn, photoPreview]);
 
   useEffect(() => {
     let active = true;
@@ -765,6 +822,53 @@ export default function ClientBookingScreen() {
               }
             />
           ) : null}
+
+          {photoDiagnosticsOn ? (
+            <View style={styles.photoDiagnostics}>
+              <Text style={styles.photoDiagnosticsTitle}>Diagnóstico da foto</Text>
+              {photoPreview ? (
+                <Text style={styles.photoDiagnosticsLine}>
+                  Arquivo: {redactPhotoUrl(photoPreview)}
+                </Text>
+              ) : null}
+              {photoNote ? (
+                <Text style={styles.photoDiagnosticsLine}>{photoNote}</Text>
+              ) : null}
+              {photoCheck ? (
+                <>
+                  <Text style={styles.photoDiagnosticsLine}>
+                    HTTP: {photoCheck.status ?? 'sem resposta'}
+                    {photoCheck.statusText ? ` ${photoCheck.statusText}` : ''}
+                  </Text>
+                  <Text style={styles.photoDiagnosticsLine}>
+                    Tipo: {photoCheck.contentType ?? 'não informado'}
+                  </Text>
+                  <Text style={styles.photoDiagnosticsLine}>
+                    Tamanho: {formatPhotoBytes(photoCheck.contentLength)}
+                  </Text>
+                  <Text style={styles.photoDiagnosticsLine}>
+                    Tempo: {photoCheck.elapsedMs} ms
+                  </Text>
+                  {describePhotoCheck(photoCheck) ? (
+                    <Text style={styles.photoDiagnosticsLine}>
+                      {describePhotoCheck(photoCheck)}
+                    </Text>
+                  ) : null}
+                  {photoCheck.detail ? (
+                    <Text style={styles.photoDiagnosticsLine}>{photoCheck.detail}</Text>
+                  ) : null}
+                </>
+              ) : (
+                <Text style={styles.photoDiagnosticsLine}>Consultando o arquivo...</Text>
+              )}
+              {photoCsp ? (
+                <Text style={styles.photoDiagnosticsLine}>CSP: {photoCsp}</Text>
+              ) : null}
+              {photoError ? (
+                <Text style={styles.photoDiagnosticsLine}>Imagem: {photoError}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </View>
       </Modal>
       <AlertDialog
@@ -1115,5 +1219,27 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontSize: fontSize.sm,
     textAlign: 'center',
+  },
+  photoDiagnostics: {
+    position: 'absolute',
+    zIndex: 3,
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.lg,
+    gap: 2,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(0,0,0,0.78)',
+  },
+  photoDiagnosticsTitle: {
+    color: colors.white,
+    fontSize: fontSize.sm,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
+  photoDiagnosticsLine: {
+    color: colors.white,
+    fontSize: fontSize.xs,
+    lineHeight: 16,
   },
 });

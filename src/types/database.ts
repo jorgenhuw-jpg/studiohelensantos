@@ -157,6 +157,7 @@ export interface Database {
            loyalty_reward_threshold: number;
            loyalty_points_per_real: number;
            loyalty_redeem_max_points: number;
+          photo_diagnostics_enabled: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -172,6 +173,7 @@ export interface Database {
            loyalty_reward_threshold?: number;
            loyalty_points_per_real?: number;
            loyalty_redeem_max_points?: number;
+          photo_diagnostics_enabled?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -187,6 +189,7 @@ export interface Database {
            loyalty_reward_threshold?: number;
            loyalty_points_per_real?: number;
            loyalty_redeem_max_points?: number;
+          photo_diagnostics_enabled?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -626,6 +629,11 @@ export interface Database {
       /** Admin Manager (nível mais alto) — database/10_admin_manager.sql */
       is_manager: {
         Args: never;
+        Returns: boolean;
+      };
+      /** Diagnóstico de fotos — database/19_photo_diagnostics.sql */
+      set_photo_diagnostics_enabled: {
+        Args: { p_enabled: boolean };
         Returns: boolean;
       };
       set_user_role: {

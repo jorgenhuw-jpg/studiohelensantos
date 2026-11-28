@@ -110,6 +110,13 @@ não mude.
 Depois de rodar o script 18, confira na vitrine se as fotos continuam visíveis
 para uma cliente logada.
 
+Se uma foto não abrir, rode `database/19_photo_diagnostics.sql` e ligue o
+diagnóstico em **Admin Manager → Diagnóstico de fotos**. Com ele ativo, ao clicar
+na foto a vitrine mostra o status HTTP, o tipo/tamanho informados pelo servidor,
+erros de CSP e falhas na renovação da URL assinada — sem exibir o token da URL.
+A alteração do flag é auditada pelo trigger de `salon_settings`. **Desative o
+diagnóstico depois de investigar.**
+
 ## 7. Auditoria
 
 Passam a ser auditados: `salon_settings`, `services`, `blocked_slots`,

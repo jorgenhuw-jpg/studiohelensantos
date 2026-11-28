@@ -17,6 +17,7 @@ type ToolHref =
   | '/admin/manager/users'
   | '/admin/manager/levels'
   | '/admin/manager/tests'
+  | '/admin/manager/diagnostics'
   | '/admin/manager/audit';
 
 const TOOLS: {
@@ -42,6 +43,12 @@ const TOOLS: {
     title: 'Ferramentas de teste',
     description: 'Definir pontuações e validar o ranking.',
     href: '/admin/manager/tests',
+  },
+  {
+    icon: 'bug-outline',
+    title: 'Diagnóstico de fotos',
+    description: 'Ativar ou desativar o status de carregamento na vitrine.',
+    href: '/admin/manager/diagnostics',
   },
   {
     icon: 'receipt-outline',
