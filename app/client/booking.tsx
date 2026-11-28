@@ -30,6 +30,7 @@ import {
   getMyLoyalty,
 } from '@/services/client';
 import { listCategoryNames } from '@/services/categories';
+import { signServiceImages } from '@/services/service-images';
 import { formatCurrencyBRL } from '@/utils/currency';
 import {
   formatAgendaDate,
@@ -83,10 +84,31 @@ export default function ClientBookingScreen() {
   }>({ open: false, title: '', message: '' });
 
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [successDialog, setSuccessDialog] = useState<{ open: boolean; message: string }>({
     open: false,
     message: '',
   });
+
+  function openPhotoPreview(url: string) {
+    setPhotoError(null);
+    setPhotoPreview(url);
+
+    // A URL pode ter expirado desde o carregamento da vitrine: renova antes de
+    // mostrar a imagem em tamanho completo.
+    void (async () => {
+      const [signed] = await signServiceImages([{ before_after_images: [url] }]);
+      const fresh = signed.before_after_images?.[0];
+      if (fresh) {
+        setPhotoPreview((current) => (current === url ? fresh : current));
+      }
+    })();
+  }
+
+  function closePhotoPreview() {
+    setPhotoPreview(null);
+    setPhotoError(null);
+  }
 
   useEffect(() => {
     let active = true;
@@ -440,7 +462,10 @@ export default function ClientBookingScreen() {
                           </View>
                           {service.before_after_images.length > 0 ? (
                             <Pressable
-                              onPress={() => setPhotoPreview(service.before_after_images[0])}
+                              onPress={(event) => {
+                                event.stopPropagation();
+                                openPhotoPreview(service.before_after_images[0]);
+                              }}
                               style={styles.photoButton}
                             >
                               <Ionicons name="images-outline" size={20} color={colors.primary} />
@@ -461,7 +486,7 @@ export default function ClientBookingScreen() {
                 >
                   {selectedServices.flatMap((service) =>
                     service.before_after_images.map((url) => (
-                      <Pressable key={url} onPress={() => setPhotoPreview(url)}>
+                      <Pressable key={url} onPress={() => openPhotoPreview(url)}>
                         <Image source={{ uri: url }} style={styles.galleryThumb} />
                       </Pressable>
                     )),
@@ -714,11 +739,33 @@ export default function ClientBookingScreen() {
         visible={photoPreview !== null}
         transparent
         animationType="fade"
-        onRequestClose={() => setPhotoPreview(null)}
+        onRequestClose={closePhotoPreview}
       >
-        <Pressable style={styles.photoOverlay} onPress={() => setPhotoPreview(null)}>
-          {photoPreview ? <Image source={{ uri: photoPreview }} style={styles.photoFull} /> : null}
-        </Pressable>
+        <View style={styles.photoOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={closePhotoPreview}
+            accessibilityLabel="Fechar foto"
+          />
+          <Pressable style={styles.photoClose} onPress={closePhotoPreview}>
+            <Ionicons name="close" size={24} color={colors.white} />
+          </Pressable>
+          {photoError ? (
+            <View style={styles.photoFallback}>
+              <Ionicons name="image-outline" size={36} color={colors.white} />
+              <Text style={styles.photoErrorText}>{photoError}</Text>
+            </View>
+          ) : photoPreview ? (
+            <Image
+              source={{ uri: photoPreview }}
+              style={styles.photoFull}
+              resizeMode="contain"
+              onError={() =>
+                setPhotoError('Não foi possível carregar esta foto. Tente novamente.')
+              }
+            />
+          ) : null}
+        </View>
       </Modal>
       <AlertDialog
         visible={loyaltyInfo.open}
@@ -1042,5 +1089,31 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '80%',
     borderRadius: radius.lg,
+    position: 'relative',
+    zIndex: 1,
+  },
+  photoClose: {
+    position: 'absolute',
+    zIndex: 2,
+    top: spacing.lg,
+    right: spacing.lg,
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  photoFallback: {
+    position: 'relative',
+    zIndex: 1,
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  photoErrorText: {
+    color: colors.white,
+    fontSize: fontSize.sm,
+    textAlign: 'center',
   },
 });
