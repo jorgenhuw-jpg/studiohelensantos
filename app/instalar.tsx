@@ -11,7 +11,7 @@ import { colors, fontSize, radius, spacing } from '@/constants/theme';
 
 type Device = 'android' | 'ios' | 'desktop';
 
-const INSTALL_URL = 'https://studio-helen-santos.vercel.app/instalar';
+const INSTALL_URL = 'https://studiohelensantos.vercel.app/instalar';
 
 function detectDevice(): Device {
   if (Platform.OS === 'android') return 'android';

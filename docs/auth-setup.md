@@ -14,7 +14,7 @@ O app usa estas URLs de retorno:
 | Ambiente | URL de retorno |
 |---|---|
 | Web (dev) | `http://localhost:8081/auth/callback` |
-| Web (produção) | `https://studio-helen-santos.vercel.app/auth/callback` |
+| Web (produção) | `https://studiohelensantos.vercel.app/auth/callback` |
 | Build nativo (scheme do app) | `studiohelen://auth/callback` |
 | Expo Go (desenvolvimento) | `exp://SEU-IP:8081/--/auth/callback` |
 
@@ -22,15 +22,15 @@ No painel: **Authentication > URL Configuration**.
 
 - **Site URL**: use a URL principal. Em desenvolvimento:
   `http://localhost:8081`. Em produção:
-  `https://studio-helen-santos.vercel.app`.
+  `https://studiohelensantos.vercel.app`.
 - **Redirect URLs** (adicione todas, uma por linha):
   ```
   http://localhost:8081/auth/callback
   http://localhost:8081/**
   studiohelen://auth/callback
   exp://**
-  https://studio-helen-santos.vercel.app/auth/callback
-  https://studio-helen-santos.vercel.app/**
+  https://studiohelensantos.vercel.app/auth/callback
+  https://studiohelensantos.vercel.app/**
   https://*.vercel.app/**
   ```
 

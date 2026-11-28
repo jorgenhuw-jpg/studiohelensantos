@@ -9,7 +9,7 @@ automático a cada `git push`.
 
 | Item | Valor |
 | --- | --- |
-| URL de produção | https://studio-helen-santos.vercel.app |
+| URL de produção | https://studiohelensantos.vercel.app |
 | Projeto Vercel | `studio-helen-santos` (escopo `shs-3a8b`) |
 | Build | `npm run web:export` (`expo export --platform web`) |
 | Saída | `dist/` |
@@ -48,8 +48,8 @@ Depois de salvar, é necessário **Redeploy** para o build pegar as variáveis.
 Em **Authentication → URL Configuration**, adicione a URL publicada:
 
 ```
-https://studio-helen-santos.vercel.app/auth/callback
-https://studio-helen-santos.vercel.app/**
+https://studiohelensantos.vercel.app/auth/callback
+https://studiohelensantos.vercel.app/**
 https://*.vercel.app/**
 ```
 
@@ -58,7 +58,7 @@ https://*.vercel.app/**
 - A terceira cobre os *preview deployments* da Vercel (cada push gera uma URL
   `*-git-*.vercel.app`).
 
-Em **Site URL**, use `https://studio-helen-santos.vercel.app`.
+Em **Site URL**, use `https://studiohelensantos.vercel.app`.
 
 > O redirect URI cadastrado no Google Cloud **não muda**: continua apontando para
 > o Supabase (`https://ixbvejwhqfwucvqtgldy.supabase.co/auth/v1/callback`).
@@ -96,9 +96,9 @@ Na primeira vez ele pede login e a criação/link do projeto. O `.env` local **n
 
 ## 5. Teste após publicar
 
-1. Abrir `https://studio-helen-santos.vercel.app/login`
+1. Abrir `https://studiohelensantos.vercel.app/login`
 2. **Continuar com Google** → deve ir para `accounts.google.com`
-3. Voltar para `https://studio-helen-santos.vercel.app/auth/callback`
+3. Voltar para `https://studiohelensantos.vercel.app/auth/callback`
 4. Primeiro acesso → `/complete-profile`; já cadastrado → `/client`
 5. No celular: abrir a mesma URL e usar **Adicionar à tela inicial** (PWA)
 

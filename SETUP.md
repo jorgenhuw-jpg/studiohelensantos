@@ -12,7 +12,7 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
 
 - [x] **Etapa 1** — estrutura do projeto + esquema do banco, RLS e seed
 - [x] **Etapa 2** — autenticação e roteamento por perfil
-  - Validado com conta real em produção (https://studio-helen-santos.vercel.app):
+  - Validado com conta real em produção (https://studiohelensantos.vercel.app):
     Redirect URLs, login Google → completar cadastro → `/client` e login da
     administradora → `/admin`
   - **Biometria removida** por decisão do projeto: o painel é acessado apenas
@@ -67,7 +67,7 @@ Scripts úteis:
 
 ### Versão online (produção)
 
-**https://studio-helen-santos.vercel.app** — deploy na Vercel a partir de
+**https://studiohelensantos.vercel.app** — deploy na Vercel a partir de
 `npm run web:export`. Antes de usar, as Redirect URLs do Supabase precisam
 incluir esse domínio. Passo a passo em [`docs/deploy.md`](./docs/deploy.md).
 
