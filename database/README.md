@@ -28,6 +28,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 17 | `17_date_overrides.sql` | Datas especiais: exceções por data específica que liberam ou fecham o atendimento, com horários próprios, RLS e auditoria |
 | 18 | `18_security_hardening.sql` | Endurecimento em banco existente: storage privado, limites de agenda/texto, auditoria ampliada e segredo do cron no Vault |
 | 19 | `19_photo_diagnostics.sql` | Flag de diagnóstico das fotos da vitrine, ligado/desligado somente pelo Admin Manager via RPC |
+| 20 | `20_fix_audit_row_change.sql` | Hotfix de `audit_row_change()` (coluna `key` inexistente no `jsonb_object_keys`) |
 
 > **Importante:** o script 18 exige substituir `<CRON_SECRET>` e `<PROJECT_REF>`.
 > Ele também rotaciona o segredo do cron no Vault; configure o mesmo valor como
@@ -42,7 +43,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 1. Crie um projeto em <https://supabase.com/dashboard>.
 2. Rode os scripts 1 a 13, o 15, o 16, o 17 e o 18 na ordem acima. O script 14 é
    opcional e destrutivo; em bancos já migrados, execute apenas os scripts 15, 16,
-   17, 18 e 19 uma vez (preenchendo os placeholders do 18).
+   17, 18, 19 e 20 uma vez (preenchendo os placeholders do 18).
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
