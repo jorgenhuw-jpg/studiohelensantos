@@ -14,7 +14,10 @@ const service: Service = {
   return_cycle_days: 21,
   loyalty_points: 1,
   before_after_images: [],
+  is_promotional_package: false,
   is_active: true,
+  promo_start_date: null,
+  promo_end_date: null,
   created_at: '',
   updated_at: '',
 };

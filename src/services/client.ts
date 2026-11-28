@@ -14,6 +14,7 @@ import {
   cancelAppointment,
   getActiveServices,
   getAvailableSlots,
+  getMonthAvailability,
   getSalonSettings,
   getUpcomingAppointments,
 } from '@/services/scheduling';
@@ -133,6 +134,14 @@ export async function getClientServices(): Promise<Service[]> {
 
 export async function getBookingAvailability(date: string, services: Service[]) {
   return getAvailableSlots({ date, services });
+}
+
+export async function getMonthBookingAvailability(input: {
+  fromDate: string;
+  toDate: string;
+  services: Service[];
+}) {
+  return getMonthAvailability(input);
 }
 
 export async function createMyAppointment(input: {

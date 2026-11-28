@@ -196,8 +196,8 @@ export default function ClientLoyaltyScreen() {
             </View>
 
             <Text style={styles.hint}>
-              Cada procedimento realizado vale 1 ponto = R$ 1,00. Seus pontos não
-              têm validade e o nível nunca diminui.
+              Cada procedimento elegível vale 1 ponto = R$ 1,00. Pacotes promocionais
+              não geram pontos. Seus pontos não têm validade e o nível nunca diminui.
             </Text>
 
             {loyaltyEnabled ? (
@@ -219,6 +219,8 @@ export default function ClientLoyaltyScreen() {
             <Text style={styles.hint}>
               Na tela de agendamento, no passo de confirmação, marque “Quero usar
               pontos”, informe de 1 a 20 pontos e o desconto aparecerá no total.
+              Pacotes promocionais não aceitam desconto; em agendamento misto, ele
+              incide apenas sobre os serviços elegíveis.
             </Text>
             <Pressable
               onPress={() => router.push('/client/loyalty-terms' as never)}

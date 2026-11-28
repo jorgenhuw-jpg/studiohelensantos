@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import {
   DEFAULT_LOYALTY_LEVELS,
+  eligibleLoyaltyPoints,
+  eligibleLoyaltySubtotal,
   fromLoyaltyLevelRows,
   getLoyaltyLevel,
   getLoyaltyLevelColor,
@@ -11,6 +13,7 @@ import {
   getLoyaltyProgress,
   getNextLoyaltyLevel,
   getPointsToNextLevel,
+  isLoyaltyEligibleService,
 } from '../src/utils/loyalty';
 
 test('níveis de fidelidade cobrem todas as faixas', () => {
@@ -85,4 +88,25 @@ test('níveis configuráveis pelo banco substituem os padrão', () => {
   // Sem informar níveis, continua usando os padrão do app.
   assert.equal(getLoyaltyLevelLabel(5), 'Bronze');
   assert.equal(DEFAULT_LOYALTY_LEVELS.length, 5);
+});
+
+test('pacotes promocionais ficam fora do desconto e da pontuação', () => {
+  const services = [
+    { price: 80, loyalty_points: 1, is_promotional_package: false },
+    { price: 150, loyalty_points: 3, is_promotional_package: true },
+    { price: 40.5, loyalty_points: 1, is_promotional_package: null },
+  ];
+
+  assert.equal(isLoyaltyEligibleService(services[0]), true);
+  assert.equal(isLoyaltyEligibleService(services[1]), false);
+  assert.equal(isLoyaltyEligibleService(services[2]), true);
+  assert.equal(eligibleLoyaltySubtotal(services), 120.5);
+  assert.equal(eligibleLoyaltyPoints(services), 2);
+});
+
+test('somente pacotes promocionais não geram subtotal nem pontos elegíveis', () => {
+  const services = [{ price: 199, loyalty_points: 5, is_promotional_package: true }];
+
+  assert.equal(eligibleLoyaltySubtotal(services), 0);
+  assert.equal(eligibleLoyaltyPoints(services), 0);
 });

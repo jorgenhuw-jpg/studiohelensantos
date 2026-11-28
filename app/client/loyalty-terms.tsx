@@ -32,7 +32,7 @@ function buildLevelRule(levels: readonly LoyaltyLevel[]): string {
 const RULES = [
   {
     title: 'Como ganhar pontos',
-    text: 'A cada procedimento realizado, você ganha 1 ponto.',
+    text: 'A cada procedimento elegível realizado, você ganha 1 ponto. A cliente não recebe pontuação de fidelidade ao adquirir serviços de pacotes promocionais.',
   },
   {
     title: 'Quanto vale o ponto',
@@ -40,11 +40,11 @@ const RULES = [
   },
   {
     title: 'Como trocar',
-    text: 'Você pode trocar de 1 a 20 pontos por vez, quando quiser. Cada ponto trocado vale R$ 1,00 de desconto.',
+    text: 'Você pode trocar de 1 a 20 pontos por vez, quando quiser. Cada ponto trocado vale R$ 1,00 de desconto. Pacotes promocionais não aceitam desconto por pontos.',
   },
   {
     title: 'Limite por troca',
-    text: 'O limite é de 20 pontos por agendamento (R$ 20,00). Mesmo tendo mais pontos, você só pode usar 20 de cada vez; o restante fica salvo.',
+    text: 'O limite é de 20 pontos por agendamento (R$ 20,00), nunca acima do valor dos serviços elegíveis. Mesmo tendo mais pontos, o restante fica salvo para a próxima troca.',
   },
   {
     title: 'Validade',
@@ -59,8 +59,12 @@ const RULES = [
     text: 'Se você cancelar o agendamento, os pontos usados voltam para o seu saldo. Em caso de falta, não há devolução.',
   },
   {
+    title: 'Pacotes promocionais',
+    text: 'A pontuação da fidelidade não pode ser utilizada em pacotes promocionais e a cliente não recebe pontos ao adquirir serviços de pacotes promocionais. Em agendamento misto, o desconto e os pontos creditados incidem apenas sobre os demais serviços.',
+  },
+  {
     title: 'Aplicação do desconto',
-    text: 'O desconto é aplicado no agendamento em que você usar seus pontos, até o limite do valor dos serviços.',
+    text: 'O desconto é aplicado no agendamento em que você usar seus pontos, até o limite do valor dos serviços elegíveis.',
   },
 ];
 

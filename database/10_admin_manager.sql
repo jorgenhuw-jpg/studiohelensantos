@@ -1,7 +1,8 @@
 -- ============================================================================
 -- STUDIO HELEN SANTOS — 10. ADMIN MANAGER, RANKING EDITÁVEL E TESTES
--- Executar depois de 09_loyalty_discount.sql.
---
+-- Programador Jorge Rodrigues - 22/11/2026.
+-- Executar depois de 01..09.
+-- 
 -- Hierarquia: admin_manager > admin > client
 --
 -- • is_admin()  → admin e admin_manager (herda todo o acesso existente)
@@ -193,12 +194,15 @@ begin
     raise exception 'Ação não autorizada.';
   end if;
 
+  -- O filtro explícito é necessário porque o papel authenticator do Supabase
+  -- carrega o pg-safeupdate, que recusa UPDATE/DELETE sem WHERE (mesmo em SECURITY DEFINER).
   update public.loyalty_levels l
      set next_min = (
        select min(l2.min_points)
        from public.loyalty_levels l2
        where l2.min_points > l.min_points
-     );
+     )
+   where true;
 end;
 $$;
 

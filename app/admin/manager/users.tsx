@@ -29,7 +29,7 @@ const ROLE_TONES: Record<UserRole, 'muted' | 'primary' | 'accent'> = {
 
 const ROLE_HINTS: Record<UserRole, string> = {
   client: 'Área da cliente',
-  admin: 'Painel da administradora',
+  admin: 'Painel Administrativo',
   admin_manager: 'Acesso ilimitado',
 };
 

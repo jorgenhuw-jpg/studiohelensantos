@@ -20,7 +20,7 @@ import { resolveAppRoute } from '@/utils/profile';
 import { StyleSheet, Text, View } from 'react-native';
 
 /**
- * Retorno do OAuth (Google/Apple).
+ * Retorno do OAuth (Google).
  * No web o Supabase pode concluir a sessão automaticamente; no nativo o
  * helper já troca o código antes de chegar aqui. Esta tela cobre os dois casos.
  */

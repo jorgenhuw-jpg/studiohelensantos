@@ -23,7 +23,7 @@ import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth-context';
-import { listClients, getClientDetail, saveAnamnesis, updateClientProfile, listRedemptions, approveRedemption, rejectRedemption } from '@/services/admin';
+import { listClients, getClientDetail, saveAnamnesis, updateClientProfile, listRedemptions, approveRedemption, rejectRedemption, deleteClient } from '@/services/admin';
 import { waiveClientFine } from '@/services/scheduling';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { formatDateBr, formatSalonDateTime } from '@/utils/date';
@@ -77,6 +77,8 @@ export default function AdminClientsScreen() {
   const [profileErrors, setProfileErrors] = useState<Partial<Record<'name' | 'whatsapp' | 'cpf' | 'birthDate', string>>>({});
   const [profileFormError, setProfileFormError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deletingClient, setDeletingClient] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -123,6 +125,7 @@ export default function AdminClientsScreen() {
     setDetailError(null);
     setDetail(null);
     setEditingAnamnesis(false);
+    setDeleteConfirm(false);
 
     try {
       const result = await getClientDetail(clientId);
@@ -156,6 +159,7 @@ export default function AdminClientsScreen() {
     setDetailError(null);
     setClientRedemptions([]);
     setEditingAnamnesis(false);
+    setDeleteConfirm(false);
   }
 
   async function handleApproveRedemption(id: string) {
@@ -230,7 +234,7 @@ export default function AdminClientsScreen() {
       setSavingProfile(false);
     }
   }
-    async function handleWaive() {
+  async function handleWaive() {
     if (!selectedId || !detail) return;
     setWaiveLoading(true);
     try {
@@ -244,6 +248,23 @@ export default function AdminClientsScreen() {
       setWaiveConfirm(false);
     } finally {
       setWaiveLoading(false);
+    }
+  }
+
+  async function handleDeleteClient() {
+    if (!selectedId || !detail || deletingClient) return;
+    setDeletingClient(true);
+    try {
+      await deleteClient(selectedId);
+      setSuccess('Cadastro excluído.');
+      setDeleteConfirm(false);
+      closeDetail();
+      await load();
+    } catch (deleteError) {
+      setError(getErrorMessage(deleteError));
+      setDeleteConfirm(false);
+    } finally {
+      setDeletingClient(false);
     }
   }
 
@@ -507,6 +528,14 @@ export default function AdminClientsScreen() {
                   onPress={() => setWaiveConfirm(true)}
                 />
               ) : null}
+              {detail.user.role === 'client' && detail.user.id !== adminProfile?.id ? (
+                <Button
+                  title="Excluir cadastro"
+                  variant="danger"
+                  leftIcon={<Ionicons name="trash-outline" size={18} color={colors.white} />}
+                  onPress={() => setDeleteConfirm(true)}
+                />
+              ) : null}
             </View>
 
             <Card style={styles.card}>
@@ -728,6 +757,21 @@ export default function AdminClientsScreen() {
         loading={waiveLoading}
         onConfirm={() => void handleWaive()}
         onClose={() => setWaiveConfirm(false)}
+      />
+
+      <ConfirmDialog
+        visible={deleteConfirm}
+        title="Excluir cadastro"
+        message={
+          detail
+            ? `Excluir o cadastro de ${detail.user.name}? O login, os dados pessoais, agendamentos, fidelidade e anamnese serão removidos. Esta ação não pode ser desfeita.`
+            : ''
+        }
+        confirmLabel="Excluir cadastro"
+        tone="danger"
+        loading={deletingClient}
+        onConfirm={() => void handleDeleteClient()}
+        onClose={() => setDeleteConfirm(false)}
       />
     </Screen>
   );

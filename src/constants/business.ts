@@ -90,7 +90,7 @@ export const SALON_UTC_OFFSET_MINUTES = -180;
 export const LOYALTY_POINTS_PER_COMPLETED_VISIT = 1;
 
 /** Versão das regras de fidelidade exibidas e aceitas pela cliente. */
-export const LOYALTY_TERMS_VERSION = '1.0';
+export const LOYALTY_TERMS_VERSION = '1.1';
 
 /** 1 ponto = R$ 1,00. */
 export const LOYALTY_POINTS_PER_REAL = 1;

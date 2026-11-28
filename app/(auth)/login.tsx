@@ -10,11 +10,7 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { Screen } from '@/components/ui/Screen';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import {
-  OAUTH_PROVIDER_LABELS,
-  signInWithProvider,
-  type OAuthProvider,
-} from '@/services/auth';
+import { signInWithGoogle } from '@/services/auth';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
@@ -31,7 +27,7 @@ export default function LoginScreen() {
     signOut,
   } = useAuth();
 
-  const [pending, setPending] = useState<OAuthProvider | null>(null);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSignedOut, setShowSignedOut] = useState(params.signedOut === '1');
 
@@ -57,21 +53,21 @@ export default function LoginScreen() {
     return <LoadingScreen message="Carregando seu perfil..." />;
   }
 
-  async function handleProvider(provider: OAuthProvider) {
+  async function handleGoogle() {
     if (pending) return;
 
-    setPending(provider);
+    setPending(true);
     setError(null);
 
     try {
-      const result = await signInWithProvider(provider);
+      const result = await signInWithGoogle();
       if (result === 'canceled') {
-        setPending(null);
+        setPending(false);
       }
       // 'success' (nativo) e 'redirecting' (web) seguem pelo callback/contexto.
     } catch (providerError) {
       setError(getErrorMessage(providerError));
-      setPending(null);
+      setPending(false);
     }
   }
 
@@ -96,20 +92,12 @@ export default function LoginScreen() {
 
       <View style={styles.actions}>
         <Button
-          title={`Continuar com ${OAUTH_PROVIDER_LABELS.google}`}
+          title="Continuar com Google"
           variant="secondary"
           leftIcon={<Ionicons name="logo-google" size={20} color={colors.primaryDark} />}
-          loading={pending === 'google'}
-          disabled={pending !== null}
-          onPress={() => handleProvider('google')}
-        />
-        <Button
-          title={`Continuar com ${OAUTH_PROVIDER_LABELS.apple}`}
-          variant="outline"
-          leftIcon={<Ionicons name="logo-apple" size={20} color={colors.text} />}
-          loading={pending === 'apple'}
-          disabled={pending !== null}
-          onPress={() => handleProvider('apple')}
+          loading={pending}
+          disabled={pending}
+          onPress={() => void handleGoogle()}
         />
       </View>
 
@@ -129,7 +117,7 @@ export default function LoginScreen() {
 
       <View style={styles.footer}>
         <Link href="/admin-login" style={styles.adminLink}>
-          Acesso da administradora
+          Acesso Administrativo
         </Link>
         <Text style={styles.legal}>
           Ao continuar, você autoriza o uso dos seus dados para o atendimento no

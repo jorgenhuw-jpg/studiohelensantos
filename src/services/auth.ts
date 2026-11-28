@@ -9,14 +9,7 @@ import { isAdminRole } from '@/utils/profile';
 
 import { fetchProfile } from './users';
 
-export type OAuthProvider = 'google' | 'apple';
-
 export type SocialSignInResult = 'success' | 'canceled' | 'redirecting';
-
-export const OAUTH_PROVIDER_LABELS: Record<OAuthProvider, string> = {
-  google: 'Google',
-  apple: 'Apple',
-};
 
 /**
  * URL de retorno do OAuth.
@@ -86,14 +79,12 @@ export function getCallbackErrorFromUrl(url: string): string | null {
   }
 }
 
-export async function signInWithProvider(
-  provider: OAuthProvider,
-): Promise<SocialSignInResult> {
+export async function signInWithGoogle(): Promise<SocialSignInResult> {
   const supabase = getSupabase();
   const redirectTo = getOAuthRedirectUrl();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
+    provider: 'google',
     options: { redirectTo, skipBrowserRedirect: true },
   });
 
@@ -141,7 +132,7 @@ export async function signInAdminWithPassword(
 
   if (!isAdminRole(profile.role)) {
     await supabase.auth.signOut();
-    throw new Error('Esta conta não tem acesso ao painel da administradora.');
+    throw new Error('Esta conta não tem acesso ao Painel Administrativo.');
   }
 
   return profile;

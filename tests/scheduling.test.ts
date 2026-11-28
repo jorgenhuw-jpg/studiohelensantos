@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  buildAvailableDates,
   buildAvailableSlots,
   dateOfMs,
   dayStartMs,
@@ -21,6 +22,7 @@ import {
   weekdayOfDate,
   type WorkingHours,
 } from '../src/utils/scheduling';
+import type { WeekDay, WorkingDays } from '../src/types/database';
 
 const OFFSET = -180; // America/Sao_Paulo (UTC-3)
 const DAY = '2026-11-16'; // segunda-feira
@@ -45,6 +47,40 @@ function build(
   return buildAvailableSlots({
     date: DAY,
     workingDay: businessDay,
+    durationMinutes: 60,
+    cleaningMinutes: 0,
+    busy: [],
+    nowMs: dayStartMs(DAY, OFFSET),
+    intervalMinutes: 10,
+    offsetMinutes: OFFSET,
+    ...overrides,
+  });
+}
+
+const WEEKDAY_KEYS: WeekDay[] = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+];
+
+function allWorkingDays(overrides: Partial<WorkingDays> = {}): WorkingDays {
+  const base = Object.fromEntries(
+    WEEKDAY_KEYS.map((key) => [key, businessDay]),
+  ) as WorkingDays;
+  return { ...base, ...overrides };
+}
+
+function buildDates(
+  overrides: Partial<Parameters<typeof buildAvailableDates>[0]> = {},
+) {
+  return buildAvailableDates({
+    fromDate: DAY,
+    toDate: '2026-11-18',
+    workingDays: allWorkingDays(),
     durationMinutes: 60,
     cleaningMinutes: 0,
     busy: [],
@@ -216,6 +252,53 @@ test('antecedência mínima empurra o primeiro horário', () => {
   });
 
   assert.equal(slots[0].label, '09:30');
+});
+
+/* --------------------------- disponibilidade mensal ------------------------ */
+
+test('buildAvailableDates devolve os dias com pelo menos um horário livre', () => {
+  assert.deepEqual(buildDates(), [DAY, '2026-11-17', '2026-11-18']);
+});
+
+test('buildAvailableDates respeita o limite final inclusive e período vazio', () => {
+  assert.deepEqual(buildDates({ toDate: DAY }), [DAY]);
+  assert.deepEqual(buildDates({ fromDate: '2026-11-19' }), []);
+});
+
+test('buildAvailableDates omite dias desabilitados', () => {
+  assert.deepEqual(
+    buildDates({
+      workingDays: allWorkingDays({
+        wednesday: { ...businessDay, enabled: false },
+      }),
+    }),
+    [DAY, '2026-11-17'],
+  );
+});
+
+test('buildAvailableDates omite dia totalmente ocupado', () => {
+  const start = dayStartMs(DAY, OFFSET);
+  assert.deepEqual(
+    buildDates({
+      busy: [{ startMs: start, endMs: start + 18 * HOUR }],
+    }),
+    ['2026-11-17', '2026-11-18'],
+  );
+});
+
+test('buildAvailableDates omite dias quando o serviço não cabe', () => {
+  assert.deepEqual(buildDates({ durationMinutes: 600 }), []);
+});
+
+test('buildAvailableDates respeita a antecedência mínima', () => {
+  const start = dayStartMs(DAY, OFFSET);
+  assert.deepEqual(
+    buildDates({
+      nowMs: start + 17 * HOUR, // 17:00 no salão
+      leadTimeMinutes: 60, // primeiro horário seria 18:00, após o último possível
+    }),
+    ['2026-11-17', '2026-11-18'],
+  );
 });
 
 /* ------------------------------ cancelamento ------------------------------- */

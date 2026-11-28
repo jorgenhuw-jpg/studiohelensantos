@@ -70,4 +70,3 @@ Resposta esperada: `{ "ok": true, "reminders24h": {...}, "reminders2h": {...} }`
   cancelamentos) não estão implementados nesta versão — podem ser adicionados
   via webhooks/Database Webhooks apontando para a mesma função com um payload
   de evento.
-- Login Apple permanece em standby (requer conta Apple Developer).

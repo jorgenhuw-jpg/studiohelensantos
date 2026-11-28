@@ -5,7 +5,7 @@ feminina **Studio Helen Santos** — depilação e design de sobrancelhas.
 
 > Especificação completa do produto: [`Readme.md`](./Readme.md)
 > Banco de dados (scripts SQL): [`database/README.md`](./database/README.md)
-> Autenticação (Google/Apple, admin): [`docs/auth-setup.md`](./docs/auth-setup.md)
+> Autenticação (Google, admin): [`docs/auth-setup.md`](./docs/auth-setup.md)
 > Deploy online (Vercel): [`docs/deploy.md`](./docs/deploy.md)
 
 ## Status
@@ -80,7 +80,7 @@ app/                          # rotas (expo-router)
   +not-found.tsx
   (auth)/
     _layout.tsx
-    login.tsx                 # Google/Apple (cliente)
+    login.tsx                 # Google (cliente)
     admin-login.tsx           # e-mail/senha da administradora
     complete-profile.tsx      # Nome, WhatsApp, CPF e nascimento
   auth/
@@ -117,7 +117,7 @@ database/                     # SQL versionado (rodar no SQL Editor do Supabase)
 tests/                        # testes automatizados do motor (npm test)
 
 docs/
-  auth-setup.md               # Google, Apple, redirects e acesso da admin
+  auth-setup.md               # Google, redirects e acesso da admin
   deploy.md                   # Vercel, variáveis e Redirect URLs
 
 assets/                       # ícones, splash, favicon
@@ -140,8 +140,8 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 ## O que a Etapa 2 entregou
 
-**Login da cliente (Google e Apple)**
-- Botões sociais na tela `/login`, funcionando no app nativo (WebBrowser) e no
+**Login da cliente (Google)**
+- Botão social na tela `/login`, funcionando no app nativo (WebBrowser) e no
   navegador/PWA (redirecionamento).
 - Retorno tratado em `/auth/callback` (código PKCE e tokens implícitos).
 - Sessão persistida em AsyncStorage com renovação automática.
@@ -321,10 +321,10 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 - Telas renderizadas no navegador sem erros no console.
 - Manifest publicado em `/manifest.json` e service worker em `/sw.js`.
 - `database/06_push.sql` disponível (rodar no Supabase para ativar push).
-- Telas renderizadas no navegador (login, painel da administradora) sem erros
+- Telas renderizadas no navegador (login, Painel Administrativo) sem erros
   no console.
 - `database/05_scheduling.sql` executado no Supabase real pelo usuário.
-- Login (Google/Apple), painel da administradora e completar cadastro
+- Login (Google), Painel Administrativo e completar cadastro
   renderizados no navegador.
 - Guards testados: `/`, `/client` e `/complete-profile` sem sessão →
   `/login`; `/admin` sem sessão → `/admin-login`; `/auth/callback` sem código
@@ -342,4 +342,3 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 2. ✅ `database/07_push_cron.sql` rodado.
 3. ✅ Edge Function `send-reminders` publicada e validada (resposta 200 com
    `{ "ok": true }`).
-4. (Opcional, em standby) Login Apple — requer conta Apple Developer.

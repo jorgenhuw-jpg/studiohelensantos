@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { AvailabilityCalendar } from '@/components/booking/AvailabilityCalendar';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -21,12 +22,29 @@ import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/store/auth-context';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { getClientServices, getBookingAvailability, createMyAppointment, getMyLoyalty } from '@/services/client';
+import {
+  getClientServices,
+  getBookingAvailability,
+  getMonthBookingAvailability,
+  createMyAppointment,
+  getMyLoyalty,
+} from '@/services/client';
+import { listCategoryNames } from '@/services/categories';
 import { formatCurrencyBRL } from '@/utils/currency';
-import { dateBrToIso, formatAgendaDate, formatDuration, formatIsoToBr, formatSalonDateTime, formatTimeInput, salonToday, shiftDateIso } from '@/utils/date';
+import {
+  formatAgendaDate,
+  formatDuration,
+  formatIsoToBr,
+  formatSalonDateTime,
+  formatTimeInput,
+  salonToday,
+  shiftDateIso,
+} from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
+import { eligibleLoyaltySubtotal } from '@/utils/loyalty';
 import { getInitials } from '@/utils/text';
 import {
+  BOOKING_WINDOW_DAYS,
   LOYALTY_MAX_REDEEM_POINTS,
   LOYALTY_TERMS_VERSION,
   SERVICE_CATEGORIES,
@@ -38,14 +56,17 @@ export default function ClientBookingScreen() {
   const { profile } = useAuth();
 
   const [services, setServices] = useState<Service[]>([]);
+  const [categories, setCategories] = useState<string[]>([...SERVICE_CATEGORIES]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [servicesError, setServicesError] = useState<string | null>(null);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
-  const [date, setDate] = useState(formatIsoToBr(salonToday()));
+  const [date, setDate] = useState(salonToday());
   const [slots, setSlots] = useState<{ startMs: number; label: string }[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [availableDates, setAvailableDates] = useState<string[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [selectedStartMs, setSelectedStartMs] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -72,9 +93,19 @@ export default function ClientBookingScreen() {
     setLoadingServices(true);
     setServicesError(null);
 
-    getClientServices()
-      .then((list) => {
-        if (active) setServices(list);
+    Promise.all([
+      getClientServices(),
+      listCategoryNames().catch(() => [...SERVICE_CATEGORIES]),
+    ])
+      .then(([list, categoryList]) => {
+        if (!active) return;
+        setServices(list);
+        // Categorias desativadas continuam válidas para serviços já ativos.
+        const names = new Set<string>(
+          categoryList.length > 0 ? categoryList : [...SERVICE_CATEGORIES],
+        );
+        list.forEach((service) => names.add(service.category));
+        setCategories([...names]);
       })
       .catch((loadError) => {
         if (active) setServicesError(getErrorMessage(loadError));
@@ -117,16 +148,72 @@ export default function ClientBookingScreen() {
   const duration = selectedServices.reduce((sum, service) => sum + service.duration_minutes, 0);
   const subtotal = selectedServices.reduce((sum, service) => sum + Number(service.price), 0);
 
+  const hasPromotionalService = selectedServices.some((service) => service.is_promotional_package);
+  const eligibleSubtotal = eligibleLoyaltySubtotal(selectedServices);
+  const maxUsablePoints = Math.min(LOYALTY_MAX_REDEEM_POINTS, Math.floor(eligibleSubtotal));
+
+  useEffect(() => {
+    if (selectedServices.length > 0 && maxUsablePoints < 1 && useLoyalty) {
+      setUseLoyalty(false);
+      setLoyaltyInput('');
+    }
+  }, [maxUsablePoints, selectedServices.length, useLoyalty]);
+
   const requestedLoyaltyPoints = useLoyalty
-    ? Math.min(Number(loyaltyInput || 0), LOYALTY_MAX_REDEEM_POINTS)
+    ? Math.min(Number(loyaltyInput || 0), maxUsablePoints)
     : 0;
-  const loyaltyDiscount = Math.min(requestedLoyaltyPoints, subtotal);
+  const loyaltyDiscount = Math.min(requestedLoyaltyPoints, eligibleSubtotal);
   const bookingTotal = Math.max(0, subtotal + (profile?.pending_fine_amount ?? 0) - loyaltyDiscount);
 
-  const quickDates = useMemo(() => {
+  const bookingWindow = useMemo(() => {
     const today = salonToday();
-    return [today, shiftDateIso(today, 1), shiftDateIso(today, 2), shiftDateIso(today, 3)];
+    return {
+      today,
+      maxDate: shiftDateIso(today, BOOKING_WINDOW_DAYS),
+    };
   }, []);
+
+  const quickDates = useMemo(
+    () => [
+      bookingWindow.today,
+      shiftDateIso(bookingWindow.today, 1),
+      shiftDateIso(bookingWindow.today, 2),
+      shiftDateIso(bookingWindow.today, 3),
+    ],
+    [bookingWindow.today],
+  );
+
+  useEffect(() => {
+    if (step !== 2 || selectedServices.length === 0) {
+      setAvailableDates([]);
+      return;
+    }
+
+    let active = true;
+    setAvailabilityLoading(true);
+
+    getMonthBookingAvailability({
+      fromDate: bookingWindow.today,
+      toDate: bookingWindow.maxDate,
+      services: selectedServices,
+    })
+      .then((result) => {
+        if (active) setAvailableDates(result);
+      })
+      .catch((loadError) => {
+        if (active) {
+          setAvailableDates([]);
+          setError(getErrorMessage(loadError));
+        }
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [step, selectedServices, bookingWindow.today, bookingWindow.maxDate]);
 
   useEffect(() => {
     if (step !== 2 || selectedServices.length === 0) {
@@ -137,14 +224,11 @@ export default function ClientBookingScreen() {
       return;
     }
 
-    const parsedDate = dateBrToIso(date);
-    if (!parsedDate) return;
-
     let active = true;
     setSlotsLoading(true);
     setSelectedStartMs(null);
 
-    getBookingAvailability(parsedDate, selectedServices)
+    getBookingAvailability(date, selectedServices)
       .then((result) => {
         if (active) setSlots(result.map((slot) => ({ startMs: slot.startMs, label: slot.label })));
       })
@@ -193,31 +277,39 @@ export default function ClientBookingScreen() {
         });
         return;
       }
+      if (maxUsablePoints < 1) {
+        setLoyaltyInfo({
+          open: true,
+          title: 'Sem serviços elegíveis',
+          message: 'Pacotes promocionais não permitem desconto por pontos de fidelidade.',
+        });
+        return;
+      }
       if (loyaltyBalance < 1) {
         setLoyaltyInfo({
           open: true,
           title: 'Você ainda não tem pontos',
           message:
-            'Você precisa ter pelo menos 1 ponto para trocar por desconto. Cada procedimento concluído vale 1 ponto (R$ 1,00).',
+            'Você precisa ter pelo menos 1 ponto para trocar por desconto. Cada procedimento elegível concluído vale 1 ponto (R$ 1,00).',
         });
         return;
       }
       const points = Number(loyaltyInput || 0);
-      if (!Number.isInteger(points) || points < 1 || points > LOYALTY_MAX_REDEEM_POINTS) {
+      if (!Number.isInteger(points) || points < 1 || points > maxUsablePoints) {
         setLoyaltyInfo({
           open: true,
           title: 'Quantidade de pontos inválida',
-          message: `Você pode trocar de 1 a ${LOYALTY_MAX_REDEEM_POINTS} pontos por vez (até R$ ${LOYALTY_MAX_REDEEM_POINTS},00).`,
+          message: `Você pode trocar de 1 a ${maxUsablePoints} pontos neste agendamento (até ${formatCurrencyBRL(eligibleSubtotal)} em serviços elegíveis).`,
         });
         return;
       }
       if (points > loyaltyBalance) {
         setLoyaltyInfo({
           open: true,
-          title: loyaltyBalance > LOYALTY_MAX_REDEEM_POINTS ? 'Limite por troca' : 'Pontos insuficientes',
+          title: loyaltyBalance > maxUsablePoints ? 'Limite por troca' : 'Pontos insuficientes',
           message:
-            loyaltyBalance > LOYALTY_MAX_REDEEM_POINTS
-              ? `Você tem ${loyaltyBalance} pontos, mas só pode trocar até ${LOYALTY_MAX_REDEEM_POINTS} pontos por vez (R$ ${LOYALTY_MAX_REDEEM_POINTS},00). Os demais ficam salvos para a próxima troca.`
+            loyaltyBalance > maxUsablePoints
+              ? `Você tem ${loyaltyBalance} pontos, mas só pode usar até ${maxUsablePoints} neste agendamento. Os demais ficam salvos para a próxima troca.`
               : `Você tem ${loyaltyBalance} ponto(s) disponível(is). Informe uma quantidade até o seu saldo.`,
         });
         return;
@@ -306,7 +398,7 @@ export default function ClientBookingScreen() {
             </View>
           ) : (
             <>
-              {SERVICE_CATEGORIES.map((category) => {
+              {categories.map((category) => {
                 const categoryServices = services.filter(
                   (service) => service.category === category && service.is_active,
                 );
@@ -340,6 +432,11 @@ export default function ClientBookingScreen() {
                             <Text style={styles.serviceMeta}>
                               {formatDuration(service.duration_minutes)} · {formatCurrencyBRL(service.price)}
                             </Text>
+                            {service.is_promotional_package && service.promo_end_date ? (
+                              <Text style={styles.promoValidity}>
+                                Válido até {formatIsoToBr(service.promo_end_date)}
+                              </Text>
+                            ) : null}
                           </View>
                           {service.before_after_images.length > 0 ? (
                             <Pressable
@@ -399,21 +496,20 @@ export default function ClientBookingScreen() {
               <Chip
                 key={quickDate}
                 label={formatAgendaDate(quickDate)}
-                selected={date === formatIsoToBr(quickDate)}
-                onPress={() => setDate(formatIsoToBr(quickDate))}
+                selected={date === quickDate}
+                onPress={() => setDate(quickDate)}
                 size="md"
               />
             ))}
           </View>
 
-          <TextField
-            label="Data (dd/mm/aaaa)"
-            value={date}
-            onChangeText={setDate}
-            placeholder="16/11/2026"
-            keyboardType="number-pad"
-            leftIcon="calendar-outline"
-            maxLength={10}
+          <AvailabilityCalendar
+            availableDates={availableDates}
+            selectedDate={date}
+            today={bookingWindow.today}
+            maxDate={bookingWindow.maxDate}
+            loading={availabilityLoading}
+            onSelectDate={setDate}
           />
 
           {slotsLoading ? (
@@ -434,7 +530,11 @@ export default function ClientBookingScreen() {
               ))}
             </View>
           ) : (
-            <Text style={styles.emptyText}>Nenhum horário livre neste dia.</Text>
+            <Text style={styles.emptyText}>
+              {availableDates.includes(date)
+                ? 'Nenhum horário livre neste dia.'
+                : 'Escolha um dia em lilás para ver os horários disponíveis.'}
+            </Text>
           )}
 
           <View style={styles.stepActions}>
@@ -505,9 +605,17 @@ export default function ClientBookingScreen() {
               {' '}({formatCurrencyBRL(loyaltyBalance)})
             </Text>
 
+            {hasPromotionalService ? (
+              <Text style={styles.loyaltyWarning}>
+                Este agendamento contém pacote promocional: ele não aceita desconto por pontos e
+                não gera pontos. Em agendamento misto, os demais serviços continuam elegíveis.
+              </Text>
+            ) : null}
+
             {loyaltyBalance < 1 ? (
               <Text style={styles.loyaltyWarning}>
-                Você ainda não tem pontos. Cada procedimento concluído vale 1 ponto (R$ 1,00).
+                Você ainda não tem pontos. Cada procedimento elegível concluído vale 1 ponto
+                (R$ 1,00).
               </Text>
             ) : null}
 
@@ -518,12 +626,20 @@ export default function ClientBookingScreen() {
               </Text>
             ) : null}
 
+            {maxUsablePoints > 0 && maxUsablePoints < LOYALTY_MAX_REDEEM_POINTS ? (
+              <Text style={styles.loyaltyWarning}>
+                Neste agendamento você pode usar até {maxUsablePoints} ponto(s), conforme o valor
+                dos serviços elegíveis ({formatCurrencyBRL(eligibleSubtotal)}).
+              </Text>
+            ) : null}
+
             <Pressable
+              disabled={maxUsablePoints < 1}
               onPress={() => {
                 setUseLoyalty((current) => !current);
                 if (useLoyalty) setLoyaltyInput('');
               }}
-              style={styles.loyaltyToggle}
+              style={[styles.loyaltyToggle, maxUsablePoints < 1 ? styles.loyaltyToggleDisabled : null]}
             >
               <View style={[styles.checkbox, useLoyalty ? styles.checkboxOn : null]}>
                 {useLoyalty ? (
@@ -535,10 +651,16 @@ export default function ClientBookingScreen() {
               </Text>
             </Pressable>
 
+            {maxUsablePoints < 1 ? (
+              <Text style={styles.loyaltyWarning}>
+                Não há serviços elegíveis para desconto neste agendamento.
+              </Text>
+            ) : null}
+
             {useLoyalty ? (
               <>
                 <TextField
-                  label="Pontos a usar (1 a 20)"
+                  label={`Pontos a usar (1 a ${maxUsablePoints})`}
                   value={loyaltyInput}
                   onChangeText={(value) => setLoyaltyInput(value.replace(/\D/g, '').slice(0, 2))}
                   placeholder="Ex.: 10"
@@ -714,6 +836,10 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textMuted,
   },
+  promoValidity: {
+    fontSize: fontSize.xs,
+    color: colors.primary,
+  },
   photoButton: {
     width: 36,
     height: 36,
@@ -865,6 +991,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.xs,
+  },
+  loyaltyToggleDisabled: {
+    opacity: 0.5,
   },
   checkbox: {
     width: 22,

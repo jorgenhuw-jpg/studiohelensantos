@@ -12,6 +12,7 @@ import type {
   WorkingDays,
 } from '@/types/database';
 import {
+  buildAvailableDates,
   buildAvailableSlots,
   dayStartMs,
   evaluateCancellation,
@@ -21,6 +22,9 @@ import {
   type CancellationDecision,
   type TimeRange,
 } from '@/utils/scheduling';
+import { salonToday } from '@/utils/date';
+import { eligibleLoyaltySubtotal } from '@/utils/loyalty';
+import { isServiceAvailable } from '@/utils/service';
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
@@ -64,7 +68,10 @@ export async function getActiveServices(
   const { data, error } = await query;
 
   if (error) throw error;
-  return data ?? [];
+
+  // A vigência é avaliada na leitura para valer na hora, sem depender do cron.
+  const today = salonToday();
+  return (data ?? []).filter((service) => isServiceAvailable(service, today));
 }
 
 /* --------------------------------- agenda --------------------------------- */
@@ -131,6 +138,52 @@ export async function getAvailableSlots(
   });
 }
 
+export interface MonthAvailabilityInput {
+  /** Primeira data do período (`YYYY-MM-DD`), inclusive. */
+  fromDate: string;
+  /** Última data do período (`YYYY-MM-DD`), inclusive. */
+  toDate: string;
+  services: readonly Service[];
+  /** Permite congelar o "agora" nos testes. */
+  nowMs?: number;
+}
+
+/**
+ * Datas com horário livre em um período inteiro.
+ *
+ * Busca configuração e intervalos ocupados uma única vez; o cálculo por dia é
+ * feito localmente pelo motor puro, sem uma chamada por data.
+ */
+export async function getMonthAvailability(
+  input: MonthAvailabilityInput,
+): Promise<string[]> {
+  if (input.services.length === 0) return [];
+
+  const fromMs = dayStartMs(input.fromDate, SALON_UTC_OFFSET_MINUTES);
+  const toMs = dayStartMs(input.toDate, SALON_UTC_OFFSET_MINUTES) + MS_PER_DAY;
+  const nowMs = input.nowMs ?? Date.now();
+
+  const [settings, busy] = await Promise.all([
+    getSalonSettings(),
+    getBusyRanges(fromMs, toMs),
+  ]);
+
+  const workingDays = (settings.working_days ?? {}) as unknown as WorkingDays;
+  const summary = summarizeServices(input.services);
+
+  return buildAvailableDates({
+    fromDate: input.fromDate,
+    toDate: input.toDate,
+    workingDays,
+    durationMinutes: summary.durationMinutes,
+    cleaningMinutes: settings.cleaning_interval_minutes,
+    busy,
+    nowMs,
+    intervalMinutes: SLOT_INTERVAL_MINUTES,
+    offsetMinutes: SALON_UTC_OFFSET_MINUTES,
+  });
+}
+
 /* ----------------------------- agendamento -------------------------------- */
 
 export interface CreateAppointmentInput {
@@ -186,12 +239,14 @@ export async function createAppointment(
 
   const startMs = input.startMs;
 
-  // 1 ponto = R$ 1,00. O banco valida saldo, limite e aceite das regras.
+  // 1 ponto = R$ 1,00. Pacotes promocionais ficam fora do desconto.
+  // O banco valida saldo, limite, aceite das regras e o teto elegível.
   const requestedPoints = Math.max(
     0,
     Math.min(input.loyaltyPoints ?? 0, LOYALTY_MAX_REDEEM_POINTS),
   );
-  const discount = Math.min(requestedPoints, Number(summary.subtotal));
+  const eligibleSubtotal = eligibleLoyaltySubtotal(services);
+  const discount = Math.min(requestedPoints, eligibleSubtotal);
   const total = Math.max(0, Number(summary.total) - discount);
 
   const { data, error } = await supabase

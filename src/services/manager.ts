@@ -110,6 +110,7 @@ export async function getAdminAuditLog(limit = 50): Promise<AdminAuditLog[]> {
 export function describeAuditAction(action: string): string {
   const labels: Record<string, string> = {
     alterar_perfil: 'Alteração de perfil de acesso',
+    excluir_cliente: 'Exclusão de cadastro de cliente',
     teste_definir_pontos: 'Teste de pontuação de fidelidade',
     salvar_nivel: 'Nível do ranking salvo',
     remover_nivel: 'Nível do ranking removido',

@@ -229,6 +229,15 @@ export async function updateClientProfile(
   if (error) throw error;
   return data;
 }
+
+/** Exclui o login e todos os dados do cliente (RPC valida permissão e auditoria). */
+export async function deleteClient(clientId: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_client', {
+    p_client_id: clientId,
+  });
+
+  if (error) throw error;
+}
 export async function confirmAppointment(id: string): Promise<Appointment> {
   const { data, error } = await getSupabase()
     .from('appointments')

@@ -3,8 +3,12 @@ import test from 'node:test';
 
 import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber, numberToCurrencyInput, sumCurrency, sanitizeCurrencyInput } from '../src/utils/currency';
 import {
+  addMonthsIso,
+  endOfMonthIso,
   salonToday,
   shiftDateIso,
+  shiftMonthIso,
+  startOfMonthIso,
   formatLongDate,
   formatSalonTime,
   salonDateTimeToIso,
@@ -13,7 +17,13 @@ import {
   formatDuration,
 } from '../src/utils/date';
 import { toWorkingDaysDraft, validateWorkingDay, buildSalonSettingsPayload } from '../src/utils/settings';
-import { buildServicePayload } from '../src/utils/service';
+import {
+  buildServicePayload,
+  formatPromoValidity,
+  isPromotionalPackageExpired,
+  isPromotionalPackagePending,
+  isServiceAvailable,
+} from '../src/utils/service';
 import { getInitials, normalizeSearch } from '../src/utils/text';
 import { base64ToBytes, bytesToBase64 } from '../src/utils/base64';
 
@@ -62,6 +72,24 @@ test('salonToday e shiftDateIso respeitam o fuso', () => {
   assert.equal(salonToday(now, OFFSET), '2026-11-15');
   assert.equal(shiftDateIso('2026-11-16', 1), '2026-11-17');
   assert.equal(shiftDateIso('2026-11-16', -1), '2026-11-15');
+});
+
+test('startOfMonthIso e endOfMonthIso delimitam o mes', () => {
+  assert.equal(startOfMonthIso('2026-11-28'), '2026-11-01');
+  assert.equal(endOfMonthIso('2026-11-28'), '2026-11-30');
+  assert.equal(endOfMonthIso('2028-02-10'), '2028-02-29');
+});
+
+test('addMonthsIso avanca meses e ajusta dias curtos', () => {
+  assert.equal(addMonthsIso('2026-11-28', 2), '2027-01-28');
+  assert.equal(addMonthsIso('2026-11-30', 3), '2027-02-28');
+  assert.equal(addMonthsIso('2028-01-31', 1), '2028-02-29');
+});
+
+test('shiftMonthIso navega pelo primeiro dia dos meses', () => {
+  assert.equal(shiftMonthIso('2026-11-28', 1), '2026-12-01');
+  assert.equal(shiftMonthIso('2026-11-01', -1), '2026-10-01');
+  assert.equal(shiftMonthIso('2026-12-01', 2), '2027-02-01');
 });
 
 test('formatSalonTime converte UTC para fuso do salao', () => {
@@ -162,12 +190,78 @@ test('buildServicePayload valida e monta o payload', () => {
     durationMinutes: '20',
     returnCycleDays: '21',
     loyaltyPoints: '2',
+    isPromotionalPackage: false,
     isActive: true,
+    promoStartDate: '',
+    promoEndDate: '',
   });
   assert.equal(payload.name, 'Axilas');
   assert.equal(payload.price, 80);
   assert.equal(payload.duration_minutes, 20);
   assert.equal(payload.return_cycle_days, 21);
+  assert.equal(payload.is_promotional_package, false);
+});
+
+test('buildServicePayload mantém a marca de pacote promocional', () => {
+  const payload = buildServicePayload({
+    name: 'Pacote promocional',
+    category: 'Depilação',
+    description: '',
+    price: '99,90',
+    durationMinutes: '60',
+    returnCycleDays: '',
+    loyaltyPoints: '5',
+    isPromotionalPackage: true,
+    isActive: true,
+    promoStartDate: '01/12/2099',
+    promoEndDate: '31/12/2099',
+  });
+  assert.equal(payload.is_promotional_package, true);
+  assert.equal(payload.promo_start_date, '2099-12-01');
+  assert.equal(payload.promo_end_date, '2099-12-31');
+});
+
+test('buildServicePayload aceita categoria configurável vinda do banco', () => {
+  const payload = buildServicePayload(
+    {
+      name: 'Pacote Promocional',
+      category: 'Pacotes',
+      description: '',
+      price: '99,90',
+      durationMinutes: '60',
+      returnCycleDays: '',
+      loyaltyPoints: '0',
+      isPromotionalPackage: true,
+      isActive: true,
+      promoStartDate: '01/12/2099',
+      promoEndDate: '31/12/2099',
+    },
+    ['Depilação', 'Sobrancelhas', 'Pacotes'],
+  );
+  assert.equal(payload.category, 'Pacotes');
+});
+
+test('buildServicePayload recusa categoria fora da lista configurável', () => {
+  assert.throws(
+    () =>
+      buildServicePayload(
+        {
+          name: 'Serviço',
+          category: 'Inexistente',
+          description: '',
+          price: '10,00',
+          durationMinutes: '20',
+          returnCycleDays: '',
+          loyaltyPoints: '1',
+          isPromotionalPackage: false,
+          isActive: true,
+          promoStartDate: '',
+          promoEndDate: '',
+        },
+        ['Depilação', 'Sobrancelhas'],
+      ),
+    /categoria válida/,
+  );
 });
 
 test('buildServicePayload recusa duracao invalida', () => {
@@ -181,9 +275,146 @@ test('buildServicePayload recusa duracao invalida', () => {
         durationMinutes: '0',
         returnCycleDays: '',
         loyaltyPoints: '1',
+        isPromotionalPackage: false,
         isActive: true,
+        promoStartDate: '',
+        promoEndDate: '',
       }),
     /duração/,
+  );
+});
+
+test('buildServicePayload exige vigência em pacote promocional', () => {
+  assert.throws(
+    () =>
+      buildServicePayload({
+        name: 'Pacote',
+        category: 'Depilação',
+        description: '',
+        price: '99,90',
+        durationMinutes: '60',
+        returnCycleDays: '',
+        loyaltyPoints: '0',
+        isPromotionalPackage: true,
+        isActive: true,
+        promoStartDate: '',
+        promoEndDate: '31/12/2099',
+      }),
+    /data de início/,
+  );
+
+  assert.throws(
+    () =>
+      buildServicePayload({
+        name: 'Pacote',
+        category: 'Depilação',
+        description: '',
+        price: '99,90',
+        durationMinutes: '60',
+        returnCycleDays: '',
+        loyaltyPoints: '0',
+        isPromotionalPackage: true,
+        isActive: true,
+        promoStartDate: '31/02/2099',
+        promoEndDate: '31/12/2099',
+      }),
+    /data de início válida/,
+  );
+
+  assert.throws(
+    () =>
+      buildServicePayload({
+        name: 'Pacote',
+        category: 'Depilação',
+        description: '',
+        price: '99,90',
+        durationMinutes: '60',
+        returnCycleDays: '',
+        loyaltyPoints: '0',
+        isPromotionalPackage: true,
+        isActive: true,
+        promoStartDate: '01/12/2099',
+        promoEndDate: '30/11/2099',
+      }),
+    /anterior à data de início/,
+  );
+});
+
+test('buildServicePayload bloqueia pacote ativo vencido, mas permite inativo', () => {
+  const form = {
+    name: 'Pacote',
+    category: 'Depilação' as const,
+    description: '',
+    price: '99,90',
+    durationMinutes: '60',
+    returnCycleDays: '',
+    loyaltyPoints: '0',
+    isPromotionalPackage: true,
+    promoStartDate: '01/01/2000',
+    promoEndDate: '31/01/2000',
+  };
+
+  assert.throws(
+    () => buildServicePayload({ ...form, isActive: true }),
+    /vencida/,
+  );
+
+  const payload = buildServicePayload({ ...form, isActive: false });
+  assert.equal(payload.is_active, false);
+  assert.equal(payload.promo_start_date, '2000-01-01');
+  assert.equal(payload.promo_end_date, '2000-01-31');
+});
+
+test('buildServicePayload limpa vigência de serviço comum', () => {
+  const payload = buildServicePayload({
+    name: 'Axilas',
+    category: 'Depilação',
+    description: '',
+    price: '30,00',
+    durationMinutes: '20',
+    returnCycleDays: '',
+    loyaltyPoints: '1',
+    isPromotionalPackage: false,
+    isActive: true,
+    promoStartDate: '01/12/2099',
+    promoEndDate: '31/12/2099',
+  });
+
+  assert.equal(payload.promo_start_date, null);
+  assert.equal(payload.promo_end_date, null);
+});
+
+test('helpers de vigência respeitam início, fim e is_active', () => {
+  const promo = {
+    is_active: true,
+    is_promotional_package: true,
+    promo_start_date: '2026-12-01',
+    promo_end_date: '2026-12-31',
+  };
+
+  assert.equal(isServiceAvailable(promo, '2026-11-30'), false);
+  assert.equal(isPromotionalPackagePending(promo, '2026-11-30'), true);
+  assert.equal(isServiceAvailable(promo, '2026-12-01'), true);
+  assert.equal(isServiceAvailable(promo, '2026-12-31'), true);
+  assert.equal(isPromotionalPackageExpired(promo, '2026-12-31'), false);
+  assert.equal(isServiceAvailable(promo, '2027-01-01'), false);
+  assert.equal(isPromotionalPackageExpired(promo, '2027-01-01'), true);
+  assert.equal(formatPromoValidity(promo), '01/12/2026 a 31/12/2026');
+
+  assert.equal(
+    isServiceAvailable({ ...promo, is_active: false }, '2026-12-15'),
+    false,
+  );
+  assert.equal(
+    isServiceAvailable(
+      { ...promo, is_promotional_package: false, promo_start_date: null, promo_end_date: null },
+      '2026-12-15',
+    ),
+    true,
+  );
+  assert.equal(
+    isServiceAvailable({ ...promo, promo_end_date: null }, '2026-12-15'),
+    false,
   );
 });
 

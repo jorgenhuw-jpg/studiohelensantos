@@ -19,6 +19,12 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 8 | `08_loyalty.sql` | Fidelidade configurável (colunas em `salon_settings` e `services`) + tabela `loyalty_redemptions` + gatilho atualizado |
 | 9 | `09_loyalty_discount.sql` | Desconto direto no agendamento, total histórico de pontos, aceite das regras e limites de troca |
 | 10 | `10_admin_manager.sql` | Hierarquia `admin_manager > admin > client`, níveis do ranking editáveis, ferramenta de teste e log de auditoria |
+| 11 | `11_fix_refresh_loyalty_next_min.sql` | Correção do `refresh_loyalty_next_min()` para funcionar com o `pg-safeupdate` do Supabase (salvar/excluir níveis) |
+| 12 | `12_loyalty_promotional_packages.sql` | Pacotes promocionais fora do desconto e do crédito de pontos; em agendamento misto, desconto e pontos limitados à parte elegível |
+| 13 | `13_service_categories.sql` | Categorias configuráveis (tabela `service_categories`), seed inicial, FK em `services.category`, RLS (leitura autenticada/escrita admin) |
+| 14 | `14_reset_operational_data.sql` | **Destrutivo e opcional**: apaga agendamentos, fidelidade, anamneses, bloqueios, despesas, auditoria e push; preserva usuários, serviços, categorias e configuração |
+| 15 | `15_promotional_package_validity.sql` | Vigência de pacotes promocionais (`promo_start_date`/`promo_end_date`), validação na escrita e pg_cron diário que desativa pacotes expirados |
+| 16 | `16_delete_client.sql` | Exclusão de cadastro de cliente via RPC (Administradora e Admin Manager), com bloqueio de autoexclusão/perfis administrativos e auditoria |
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
@@ -27,7 +33,8 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os 10 scripts na ordem acima.
+2. Rode os scripts 1 a 13, o 15 e o 16 na ordem acima. O script 14 é opcional e
+   destrutivo; em bancos já migrados, execute apenas os scripts 15 e 16 uma vez.
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -93,6 +100,11 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
   trate a concorrência por profissional.
 - **Serviços do agendamento:** `service_ids` é `uuid[]`; a existência e a ausência de
   duplicados são validadas por trigger (arrays não aceitam FK).
+- **Pacotes promocionais:** continuam sendo serviços com
+  `is_promotional_package = true`. A vigência usa `promo_start_date` e
+  `promo_end_date`; o pacote só aparece quando `is_active` e
+  `início <= hoje <= fim`. O pg_cron desativa ao expirar, mas nunca reativa:
+  a reutilização é feita editando as datas e ativando manualmente.
 - **Cliente não define dinheiro nem status na criação:** o banco recalcula subtotal,
   multa, total e `end_time` a partir dos preços/durações cadastrados
   (`prepare_client_appointment`). Na atualização, só pode confirmar, cancelar ou

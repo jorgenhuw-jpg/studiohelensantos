@@ -115,6 +115,48 @@ export function shiftDateIso(date: string, days: number): string {
   return new Date(shifted).toISOString().slice(0, 10);
 }
 
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function isoDateParts(date: string): { year: number; month: number; day: number } {
+  const parsed = new Date(parseIsoDate(date));
+  return {
+    year: parsed.getUTCFullYear(),
+    month: parsed.getUTCMonth() + 1,
+    day: parsed.getUTCDate(),
+  };
+}
+
+/** Primeiro dia do mês de uma data `YYYY-MM-DD`. */
+export function startOfMonthIso(date: string): string {
+  const { year, month } = isoDateParts(date);
+  return `${year}-${pad2(month)}-01`;
+}
+
+/** Último dia do mês de uma data `YYYY-MM-DD`. */
+export function endOfMonthIso(date: string): string {
+  const { year, month } = isoDateParts(date);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${year}-${pad2(month)}-${pad2(lastDay)}`;
+}
+
+/** Primeiro dia do mês seguinte (ou anterior) ao de uma data `YYYY-MM-DD`. */
+export function shiftMonthIso(date: string, months: number): string {
+  return startOfMonthIso(addMonthsIso(startOfMonthIso(date), months));
+}
+
+/** Soma meses a uma data, ajustando o dia quando o mês destino é mais curto. */
+export function addMonthsIso(date: string, months: number): string {
+  const { year, month, day } = isoDateParts(date);
+  const target = new Date(Date.UTC(year, month - 1 + months, 1));
+  const targetYear = target.getUTCFullYear();
+  const targetMonth = target.getUTCMonth() + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+
+  return `${targetYear}-${pad2(targetMonth)}-${pad2(Math.min(day, lastDay))}`;
+}
+
 /** Diferença em dias entre duas datas `YYYY-MM-DD` (b − a). */
 export function diffDateIso(a: string, b: string): number {
   return Math.round((parseIsoDate(b) - parseIsoDate(a)) / MS_PER_DAY);

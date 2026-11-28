@@ -166,7 +166,7 @@ begin
       from public.users
      where id = auth.uid();
 
-    if v_terms_at is null or coalesce(v_terms_version, '') <> '1.0' then
+    if v_terms_at is null or coalesce(v_terms_version, '') < '1.1' then
       raise exception 'Leia e concorde com as regras de fidelidade antes de usar seus pontos.';
     end if;
 

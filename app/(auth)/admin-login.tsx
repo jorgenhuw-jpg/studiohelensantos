@@ -89,9 +89,9 @@ export default function AdminLoginScreen() {
         <View style={styles.iconWrapper}>
           <Ionicons name="shield-checkmark-outline" size={26} color={colors.primary} />
         </View>
-        <Text style={styles.title}>Painel da administradora</Text>
+        <Text style={styles.title}>Painel Administrativo</Text>
         <Text style={styles.subtitle}>
-          Acesso restrito. Entre com o e-mail e a senha cadastrados no Supabase.
+          Acesso restrito. Entre com o e-mail e a senha.
         </Text>
       </View>
 
@@ -139,7 +139,7 @@ export default function AdminLoginScreen() {
 
       <View style={styles.footer}>
         <Link href="/login" style={styles.clientLink}>
-          Sou cliente — entrar com Google ou Apple
+          Sou cliente — entrar com Google
         </Link>
       </View>
       <AlertDialog

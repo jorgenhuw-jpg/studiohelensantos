@@ -1,6 +1,6 @@
 # Autenticação — configuração no Supabase
 
-Guia para deixar o login da **cliente (Google/Apple)** e o login da
+Guia para deixar o login da **cliente (Google)** e o login da
 **administradora (e-mail/senha)** funcionando no app.
 
 Projeto Supabase deste app: `https://ixbvejwhqfwucvqtgldy.supabase.co`
@@ -74,32 +74,7 @@ No painel: **Authentication > URL Configuration**.
 
 ---
 
-## 3. Apple
-
-> Requer conta **Apple Developer Program** (paga). Sem ela, o botão Apple
-> exibirá erro de provedor não habilitado — o login Google continua funcionando.
-
-### 3.1 Apple Developer
-
-1. Em <https://developer.apple.com/account>, crie um **App ID** com a
-   capability **Sign in with Apple** (ex.: `com.studiohelen.santos`).
-2. Crie uma **Services ID** (ex.: `com.studiohelen.santos.web`) e configure:
-   - **Domains and Subdomains**: `ixbvejwhqfwucvqtgldy.supabase.co`
-   - **Return URLs**:
-     `https://ixbvejwhqfwucvqtgldy.supabase.co/auth/v1/callback`
-3. Crie uma **Key** com **Sign in with Apple** habilitado e baixe o arquivo
-   `.p8` (guarde-o; só pode ser baixado uma vez).
-4. Anote: **Team ID**, **Key ID**, **Services ID** e o conteúdo do `.p8`.
-
-### 3.2 Supabase
-
-1. **Authentication > Providers > Apple**: habilite.
-2. Preencha **Services ID**, **Team ID**, **Key ID** e cole a chave `.p8`.
-3. Salve.
-
----
-
-## 4. Login da administradora
+## 3. Login da administradora
 
 1. **Authentication > Users > Add user > Create new user**.
 2. Informe e-mail e senha da Helen e marque **Auto Confirm User**.
@@ -117,7 +92,7 @@ No painel: **Authentication > URL Configuration**.
 4. O app bloqueia o login administrativo de contas que não tenham
    `role = 'admin'` (a sessão é encerrada e uma mensagem é exibida).
 
-### Acesso da administradora
+### Acesso Administrativo
 
 O painel usa **somente e-mail e senha** (Supabase Auth). Não há desbloqueio
 biométrico nesta versão: o recurso foi **removido em 16/11/2026** por decisão do
@@ -130,13 +105,13 @@ projeto, para simplificar a Etapa 2.
 
 ---
 
-## 5. Fluxo implementado
+## 4. Fluxo implementado
 
 ```
 Abrir app
   │
   ├─ Sessão existente?
-  │    ├─ Não → /login (Google/Apple) ou /admin-login (e-mail/senha)
+  │    ├─ Não → /login (Google) ou /admin-login (e-mail/senha)
   │    └─ Sim → carrega perfil
   │
   ├─ role = admin
@@ -157,7 +132,7 @@ Abrir app
 
 ---
 
-## 6. Teste rápido
+## 5. Teste rápido
 
 1. `npm run web`
 2. Abra `http://localhost:8081/login`.
@@ -170,7 +145,7 @@ Abrir app
 
 ---
 
-## 7. Problemas comuns
+## 6. Problemas comuns
 
 | Sintoma | Causa provável | Solução |
 |---|---|---|
@@ -178,11 +153,10 @@ Abrir app
 | `redirect_uri_mismatch` (Google) | URI do Supabase não cadastrada no Google | Cadastre `https://<ref>.supabase.co/auth/v1/callback` |
 | Volta para o login sem sessão | URL de retorno fora da allowlist | Adicione a URL em Authentication > URL Configuration |
 | `Esta conta não tem acesso ao painel` | Conta sem `role = 'admin'` | Rode o `update` no SQL Editor |
-| Login Apple falha só no Android/web | Services ID/return URL incorretos | Revise a configuração Apple |
 
 ---
 
-## 8. Arquivos relacionados
+## 7. Arquivos relacionados
 
 - `src/services/auth.ts` — OAuth, callback e login da admin
 - `src/services/users.ts` — leitura/criação/atualização do perfil

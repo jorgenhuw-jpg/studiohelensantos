@@ -34,9 +34,17 @@ import {
   uploadServiceImage,
 } from '@/services/catalog';
 import { SERVICE_CATEGORIES } from '@/constants/business';
-import { buildServicePayload, type ServiceFormValues } from '@/utils/service';
+import { listCategories } from '@/services/categories';
+import {
+  buildServicePayload,
+  formatPromoValidity,
+  isPromotionalPackageExpired,
+  isPromotionalPackagePending,
+  type ServiceFormValues,
+} from '@/utils/service';
 import { FormValidationError } from '@/utils/validation';
 import { formatCurrencyBRL, formatCurrencyInput, currencyInputToNumber, numberToCurrencyInput, sanitizeCurrencyInput } from '@/utils/currency';
+import { formatBirthDateInput, formatIsoToBr } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
 import type { Service, ServiceCategory } from '@/types/database';
 
@@ -50,7 +58,10 @@ const emptyForm: ServiceFormValues = {
   durationMinutes: '30',
   returnCycleDays: '',
   loyaltyPoints: '1',
+  isPromotionalPackage: false,
   isActive: true,
+  promoStartDate: '',
+  promoEndDate: '',
 };
 
 export default function AdminServicesScreen() {
@@ -59,7 +70,13 @@ export default function AdminServicesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'Depilação' | 'Sobrancelhas'>('all');
+  const [categories, setCategories] = useState<ServiceCategory[]>([
+    ...SERVICE_CATEGORIES,
+  ]);
+  const [activeCategories, setActiveCategories] = useState<ServiceCategory[]>([
+    ...SERVICE_CATEGORIES,
+  ]);
+  const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [showInactive, setShowInactive] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -81,8 +98,18 @@ export default function AdminServicesScreen() {
     setLoading(true);
     setError(null);
     try {
-      const list = await listAllServices();
+      const [list, allCategories, enabledCategories] = await Promise.all([
+        listAllServices(),
+        listCategories({ includeInactive: true }).catch(() => []),
+        listCategories().catch(() => []),
+      ]);
       setServices(list);
+      if (allCategories.length > 0) {
+        setCategories(allCategories.map((category) => category.name));
+      }
+      if (enabledCategories.length > 0) {
+        setActiveCategories(enabledCategories.map((category) => category.name));
+      }
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {
@@ -108,9 +135,18 @@ export default function AdminServicesScreen() {
     });
   }, [services, categoryFilter, showInactive]);
 
+  // Categorias inativas não entram no seletor novo, mas continuam aparecendo
+  // quando estamos editando um serviço antigo delas.
+  const formCategories = useMemo(() => {
+    if (form.category && !activeCategories.includes(form.category)) {
+      return [...activeCategories, form.category];
+    }
+    return activeCategories;
+  }, [activeCategories, form.category]);
+
   function openCreate() {
     setEditing(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, category: activeCategories[0] ?? SERVICE_CATEGORIES[0] });
     setFieldErrors({});
     setFormError(null);
     setExistingImages([]);
@@ -129,7 +165,10 @@ export default function AdminServicesScreen() {
       durationMinutes: String(service.duration_minutes),
       returnCycleDays: service.return_cycle_days ? String(service.return_cycle_days) : '',
       loyaltyPoints: String(service.loyalty_points ?? 1),
+      isPromotionalPackage: service.is_promotional_package ?? false,
       isActive: service.is_active,
+      promoStartDate: formatIsoToBr(service.promo_start_date),
+      promoEndDate: formatIsoToBr(service.promo_end_date),
     });
     setFieldErrors({});
     setFormError(null);
@@ -173,7 +212,7 @@ export default function AdminServicesScreen() {
 
     let payload;
     try {
-      payload = buildServicePayload(form);
+      payload = buildServicePayload(form, formCategories);
     } catch (validationError) {
       if (validationError instanceof FormValidationError) {
         setFieldErrors({ [validationError.field]: validationError.message });
@@ -274,7 +313,7 @@ export default function AdminServicesScreen() {
           onPress={() => setCategoryFilter('all')}
           size="md"
         />
-        {SERVICE_CATEGORIES.map((category) => (
+        {categories.map((category) => (
           <Chip
             key={category}
             label={category}
@@ -306,17 +345,29 @@ export default function AdminServicesScreen() {
         />
       ) : (
         <View style={styles.list}>
-          {filteredServices.map((service) => (
+          {filteredServices.map((service) => {
+            const validity = formatPromoValidity(service);
+            const expired = isPromotionalPackageExpired(service);
+            const pending = isPromotionalPackagePending(service);
+
+            return (
             <Card key={service.id} style={styles.serviceCard} onPress={() => openEdit(service)}>
               <View style={styles.serviceHeader}>
                 <View style={styles.serviceTitle}>
                   <Text style={styles.serviceName}>{service.name}</Text>
                   <Text style={styles.serviceCategory}>{service.category}</Text>
                 </View>
-                <Badge
-                  label={service.is_active ? 'Ativo' : 'Inativo'}
-                  tone={service.is_active ? 'success' : 'muted'}
-                />
+                <View style={styles.cardBadges}>
+                  {service.is_promotional_package ? (
+                    <Badge label="Promocional" tone="warning" />
+                  ) : null}
+                  {expired ? <Badge label="Expirado" tone="danger" /> : null}
+                  {pending ? <Badge label="Aguardando" tone="accent" /> : null}
+                  <Badge
+                    label={service.is_active ? 'Ativo' : 'Inativo'}
+                    tone={service.is_active ? 'success' : 'muted'}
+                  />
+                </View>
               </View>
 
               <View style={styles.serviceMetaRow}>
@@ -339,6 +390,12 @@ export default function AdminServicesScreen() {
                   <Text style={styles.metaValue}>{service.before_after_images.length}</Text>
                 </View>
               </View>
+
+              {validity ? (
+                <Text style={[styles.promoValidity, expired && styles.promoValidityExpired]}>
+                  Vigência: {validity}
+                </Text>
+              ) : null}
 
               {service.before_after_images.length > 0 ? (
                 <ScrollView
@@ -373,7 +430,8 @@ export default function AdminServicesScreen() {
                 />
               </View>
             </Card>
-          ))}
+            );
+          })}
         </View>
       )}
 
@@ -411,7 +469,7 @@ export default function AdminServicesScreen() {
         <View style={styles.formSection}>
           <Text style={styles.formLabel}>Categoria</Text>
           <View style={styles.chipRow}>
-            {SERVICE_CATEGORIES.map((category) => (
+            {formCategories.map((category) => (
               <Chip
                 key={category}
                 label={category}
@@ -523,9 +581,70 @@ export default function AdminServicesScreen() {
           placeholder="1"
           keyboardType="number-pad"
           leftIcon="gift-outline"
-          hint="Pontos creditados ao concluir um atendimento com este serviço (usado se os pontos por visita forem 0)."
+          hint={
+            form.isPromotionalPackage
+              ? 'Ignorado para pacotes promocionais: este serviço não gera pontos nem aceita desconto.'
+              : 'Pontos creditados ao concluir um atendimento com este serviço (usado se os pontos por visita forem 0).'
+          }
           error={fieldErrors.loyaltyPoints}
         />
+
+        <SwitchRow
+          label="Pacote promocional"
+          description="Não aceita desconto por pontos e não gera pontos de fidelidade. Em agendamento misto, os demais serviços continuam elegíveis."
+          value={form.isPromotionalPackage}
+          onValueChange={(value) =>
+            setForm((current) => ({ ...current, isPromotionalPackage: value }))
+          }
+        />
+
+        {form.isPromotionalPackage ? (
+          <View style={styles.formSection}>
+            <View style={styles.formRow}>
+              <View style={styles.formField}>
+                <TextField
+                  label="Data de início"
+                  value={form.promoStartDate}
+                  onChangeText={(value) => {
+                    setForm((current) => ({
+                      ...current,
+                      promoStartDate: formatBirthDateInput(value),
+                    }));
+                    setFieldErrors((current) => ({ ...current, promoStartDate: undefined }));
+                  }}
+                  placeholder="DD/MM/AAAA"
+                  keyboardType="number-pad"
+                  leftIcon="calendar-outline"
+                  hint="Primeiro dia em que o pacote aparece para as clientes."
+                  error={fieldErrors.promoStartDate}
+                  required
+                />
+              </View>
+              <View style={styles.formField}>
+                <TextField
+                  label="Data final"
+                  value={form.promoEndDate}
+                  onChangeText={(value) => {
+                    setForm((current) => ({
+                      ...current,
+                      promoEndDate: formatBirthDateInput(value),
+                    }));
+                    setFieldErrors((current) => ({ ...current, promoEndDate: undefined }));
+                  }}
+                  placeholder="DD/MM/AAAA"
+                  keyboardType="number-pad"
+                  leftIcon="calendar-outline"
+                  hint="Último dia válido; no dia seguinte ele é desativado."
+                  error={fieldErrors.promoEndDate}
+                  required
+                />
+              </View>
+            </View>
+            <Text style={styles.formHint}>
+              Após a data final, edite as datas e ative o mesmo pacote para reutilizá-lo.
+            </Text>
+          </View>
+        ) : null}
 
         <SwitchRow
           label="Serviço ativo"
@@ -636,6 +755,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
+  cardBadges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: spacing.xs,
+  },
   serviceTitle: {
     flex: 1,
     gap: 2,
@@ -684,6 +809,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 18,
   },
+  promoValidity: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  promoValidityExpired: {
+    color: colors.danger,
+  },
   serviceActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -712,6 +844,10 @@ const styles = StyleSheet.create({
   fieldError: {
     fontSize: fontSize.xs,
     color: colors.danger,
+  },
+  formHint: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
   photosHeader: {
     flexDirection: 'row',

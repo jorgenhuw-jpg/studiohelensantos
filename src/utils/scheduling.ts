@@ -12,7 +12,7 @@
  *   (Brasil: -180).
  */
 
-import type { Service, WeekDay, WorkingDay } from '@/types/database';
+import type { Service, WeekDay, WorkingDay, WorkingDays } from '@/types/database';
 
 export interface TimeRange {
   startMs: number;
@@ -44,6 +44,7 @@ const WEEKDAYS: readonly WeekDay[] = [
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 3_600_000;
+const MS_PER_DAY = 86_400_000;
 const MINUTES_PER_DAY = 1_440;
 
 /* ------------------------------- horários -------------------------------- */
@@ -211,6 +212,78 @@ export function buildAvailableSlots(input: BuildSlotsInput): AvailableSlot[] {
   }
 
   return slots;
+}
+
+export interface BuildAvailableDatesInput {
+  /** Primeira data do período (`YYYY-MM-DD`), inclusive. */
+  fromDate: string;
+  /** Última data do período (`YYYY-MM-DD`), inclusive. */
+  toDate: string;
+  /** Configuração semanal do salão indexada pelo dia da semana. */
+  workingDays: WorkingDays;
+  /** Soma das durações dos serviços escolhidos. */
+  durationMinutes: number;
+  /** Intervalo de higienização configurado pelo salão. */
+  cleaningMinutes: number;
+  /** Agendamentos ativos + bloqueios do período. */
+  busy: readonly TimeRange[];
+  /** "Agora" em epoch UTC. */
+  nowMs: number;
+  /** Granularidade da grade (10 min). */
+  intervalMinutes: number;
+  /** Deslocamento do salão em relação a UTC (-180). */
+  offsetMinutes: number;
+  /** Antecedência mínima para agendar a partir de agora. */
+  leadTimeMinutes?: number;
+}
+
+/**
+ * Datas do período que têm pelo menos um horário livre.
+ *
+ * Usa `buildAvailableSlots` para cada dia, mantendo exatamente as mesmas regras
+ * de funcionamento, pausa, higienização, bloqueios, agendamentos e antecedência.
+ * Os intervalos ocupados são recebidos de uma única consulta de todo o período.
+ */
+export function buildAvailableDates(input: BuildAvailableDatesInput): string[] {
+  const {
+    fromDate,
+    toDate,
+    workingDays,
+    durationMinutes,
+    cleaningMinutes,
+    busy,
+    nowMs,
+    intervalMinutes,
+    offsetMinutes,
+    leadTimeMinutes,
+  } = input;
+
+  if (fromDate > toDate) return [];
+
+  const dates: string[] = [];
+  let cursor = fromDate;
+
+  while (cursor <= toDate) {
+    const slots = buildAvailableSlots({
+      date: cursor,
+      workingDay: workingDays[weekdayOfDate(cursor)],
+      durationMinutes,
+      cleaningMinutes,
+      busy,
+      nowMs,
+      intervalMinutes,
+      offsetMinutes,
+      leadTimeMinutes,
+    });
+
+    if (slots.length > 0) dates.push(cursor);
+
+    const nextMs = Date.parse(`${cursor}T00:00:00Z`) + MS_PER_DAY;
+    if (Number.isNaN(nextMs)) break;
+    cursor = new Date(nextMs).toISOString().slice(0, 10);
+  }
+
+  return dates;
 }
 
 /* ---------------------------- cancelamento -------------------------------- */

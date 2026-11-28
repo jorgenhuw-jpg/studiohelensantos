@@ -16,6 +16,7 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { TextField } from '@/components/ui/TextField';
 import { SERVICE_CATEGORIES } from '@/constants/business';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
+import { listCategoryNames } from '@/services/categories';
 import { createAppointment } from '@/services/scheduling';
 import { getActiveServices } from '@/services/scheduling';
 import { listClients } from '@/services/admin';
@@ -41,6 +42,7 @@ export function NewAppointmentModal({
 }: NewAppointmentModalProps) {
   const [clients, setClients] = useState<User[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [categories, setCategories] = useState<string[]>([...SERVICE_CATEGORIES]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
 
@@ -67,11 +69,22 @@ export function NewAppointmentModal({
     setLoadingData(true);
     setDataError(null);
 
-    Promise.all([listClients(), getActiveServices()])
-      .then(([clientList, serviceList]) => {
+    Promise.all([
+      listClients(),
+      getActiveServices(),
+      listCategoryNames().catch(() => [...SERVICE_CATEGORIES]),
+    ])
+      .then(([clientList, serviceList, categoryList]) => {
         if (!active) return;
         setClients(clientList);
         setServices(serviceList);
+        // Inclui categorias de serviços já cadastrados mesmo que a categoria
+        // tenha sido desativada, para não esconder serviços ativos.
+        const names = new Set<string>(
+          categoryList.length > 0 ? categoryList : [...SERVICE_CATEGORIES],
+        );
+        serviceList.forEach((service) => names.add(service.category));
+        setCategories([...names]);
       })
       .catch((loadError) => {
         if (active) setDataError(getErrorMessage(loadError));
@@ -307,7 +320,7 @@ export function NewAppointmentModal({
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Serviços</Text>
-            {SERVICE_CATEGORIES.map((category) => {
+            {categories.map((category) => {
               const categoryServices = services.filter(
                 (service) => service.category === category && service.is_active,
               );

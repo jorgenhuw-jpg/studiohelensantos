@@ -37,7 +37,7 @@ Popule a tabela `services` com os seguintes dados padrão:
 ## 2. FLUXO DE AUTENTICAÇÃO E PERFIS
 
 - **Clientes (`role: client`):**
-  - Login Social com 1 Clique (**Google Sign-In** e **Apple ID**, compatível tanto com mobile quanto com navegador PWA).
+  - Login Social com 1 Clique (**Google Sign-In**, compatível tanto com mobile quanto com navegador PWA).
   - **Completar Cadastro (Primeiro Acesso):** Exigir obrigatoriamente: **Nome Completo**, **WhatsApp** (com máscara), **CPF** (com máscara, validação matemática e trava de unicidade no banco) e **Data de Nascimento**.
 - **Administradora (`role: admin`):**
   - Login por **E-mail e Senha** + suporte a **Autenticação Biométrica nativa / WebAuthn** (Face ID / Impressão Digital) com fallback seguro para senha no navegador, garantindo acesso rápido e protegido.
@@ -78,7 +78,7 @@ Popule a tabela `services` com os seguintes dados padrão:
 
 Para garantir a qualidade do código, execute o projeto **estritamente em etapas sequenciais**:
 - **Etapa 1:** Estrutura de pastas (já configurada para Expo + Expo Web/PWA), esquema completo do Banco de Dados no Supabase (incluindo o status `confirmed`), regras de RLS e Script Seed dos serviços.
-- **Etapa 2:** Autenticação (Google/Apple + CPF/WhatsApp/Nascimento para clientes; E-mail/Senha + Biometria/Fallback Web para Admin) e Roteamento.
+- **Etapa 2:** Autenticação (Google + CPF/WhatsApp/Nascimento para clientes; E-mail/Senha + Biometria/Fallback Web para Admin) e Roteamento.
 - **Etapa 3:** Motor de cálculo de horários livres, validação de prazo de cancelamento gratuito e lógica de aplicação/isenção de multas.
 - **Etapa 4:** Telas do Módulo da Administradora (Serviços/Fotos, Configurações, Agenda Diária com visualização de confirmação e Isenção de Multa).
 - **Etapa 5:** Telas do Módulo da Cliente (Home com dica de instalação PWA, Agendamento com Galeria, Botão de **Confirmar Presença**, Remarcação/Cancelamento, Anamnese e Fidelidade).

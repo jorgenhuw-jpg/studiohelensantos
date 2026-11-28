@@ -75,6 +75,9 @@ export interface Database {
           before_after_images: string[];
           is_active: boolean;
            loyalty_points: number;
+          is_promotional_package: boolean;
+          promo_start_date: string | null;
+          promo_end_date: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -89,6 +92,9 @@ export interface Database {
           before_after_images?: string[];
           is_active?: boolean;
            loyalty_points?: number;
+          is_promotional_package?: boolean;
+          promo_start_date?: string | null;
+          promo_end_date?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -103,6 +109,36 @@ export interface Database {
           before_after_images?: string[];
           is_active?: boolean;
            loyalty_points?: number;
+          is_promotional_package?: boolean;
+          promo_start_date?: string | null;
+          promo_end_date?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      service_categories: {
+        Row: {
+          id: string;
+          name: string;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          is_active?: boolean;
+          sort_order?: number;
           created_at?: string;
           updated_at?: string;
         };
@@ -573,6 +609,11 @@ export interface Database {
         };
         Returns: undefined;
       };
+      /** Exclusão de cadastro de cliente — database/16_delete_client.sql */
+      delete_client: {
+        Args: { p_client_id: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       user_role: 'client' | 'admin' | 'admin_manager';
@@ -638,9 +679,14 @@ export type AdminAuditLog = Tables['admin_audit_log']['Row'];
 export type PushSubscription = Tables['push_subscriptions']['Row'];
 export type PushSubscriptionInsert = Tables['push_subscriptions']['Insert'];
 
-/* ---------- Categorias (colunas text + CHECK no banco) ---------- */
+/* ---------- Categorias (tabela configurável service_categories) ---------- */
 
-export type ServiceCategory = 'Depilação' | 'Sobrancelhas';
+export type ServiceCategoryRow = Tables['service_categories']['Row'];
+export type ServiceCategoryInsert = Tables['service_categories']['Insert'];
+export type ServiceCategoryUpdate = Tables['service_categories']['Update'];
+
+/** Nome da categoria. A lista válida vem do banco; constante é só fallback. */
+export type ServiceCategory = string;
 
 export type ExpenseCategory =
   | 'Insumos'

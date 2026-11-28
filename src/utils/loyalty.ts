@@ -32,6 +32,38 @@ export const DEFAULT_LOYALTY_LEVELS: readonly LoyaltyLevel[] = [
 const NEUTRAL_COLOR = '#7B7186';
 const NEUTRAL_SOFT_COLOR = '#F3ECFA';
 
+/** Serviço mínimo necessário para calcular elegibilidade de fidelidade. */
+export interface LoyaltyEligibleService {
+  price: number;
+  loyalty_points?: number | null;
+  is_promotional_package?: boolean | null;
+}
+
+/** Pacotes promocionais ficam de fora do desconto e do crédito de pontos. */
+export function isLoyaltyEligibleService(service: LoyaltyEligibleService): boolean {
+  return !service.is_promotional_package;
+}
+
+/** Subtotal que pode receber desconto por pontos (exclui pacotes promocionais). */
+export function eligibleLoyaltySubtotal(services: readonly LoyaltyEligibleService[]): number {
+  return services.reduce(
+    (sum, service) =>
+      isLoyaltyEligibleService(service) ? sum + Math.max(0, Number(service.price) || 0) : sum,
+    0,
+  );
+}
+
+/** Pontos creditados pelos serviços elegíveis (exclui pacotes promocionais). */
+export function eligibleLoyaltyPoints(services: readonly LoyaltyEligibleService[]): number {
+  return services.reduce(
+    (sum, service) =>
+      isLoyaltyEligibleService(service)
+        ? sum + Math.max(0, Math.floor(Number(service.loyalty_points) || 0))
+        : sum,
+    0,
+  );
+}
+
 /** Converte as linhas do banco para o formato usado pelo app. */
 export function fromLoyaltyLevelRows(rows: LoyaltyLevelRow[]): LoyaltyLevel[] {
   const ordered = [...rows].sort((a, b) => a.min_points - b.min_points);
