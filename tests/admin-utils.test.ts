@@ -17,6 +17,7 @@ import {
   formatDuration,
 } from '../src/utils/date';
 import { toWorkingDaysDraft, validateWorkingDay, buildSalonSettingsPayload } from '../src/utils/settings';
+import { buildDateOverridePayload, defaultHoursForDate } from '../src/utils/date-overrides';
 import {
   buildServicePayload,
   formatPromoValidity,
@@ -178,6 +179,94 @@ test('buildSalonSettingsPayload recusa multa ativa sem valor', () => {
         loyaltyRewardThreshold: '5',
       }),
     /Defina o valor/,
+  );
+});
+
+/* ----------------------------- datas especiais ----------------------------- */
+
+test('defaultHoursForDate usa o expediente do próprio dia da semana', () => {
+  const draft = toWorkingDaysDraft({
+    monday: { enabled: true, open: '08:00', close: '17:00', break_start: '12:00', break_end: '13:00' },
+  });
+
+  assert.deepEqual(defaultHoursForDate('2026-11-16', draft), {
+    open: '08:00',
+    close: '17:00',
+    break_start: '12:00',
+    break_end: '13:00',
+  });
+});
+
+test('defaultHoursForDate usa o primeiro dia ativo quando o dia está desativado', () => {
+  const draft = toWorkingDaysDraft({
+    monday: { enabled: true, open: '08:00', close: '17:00', break_start: '', break_end: '' },
+  });
+
+  // 15/11/2026 é domingo e está desativado.
+  assert.deepEqual(defaultHoursForDate('2026-11-15', draft), {
+    open: '08:00',
+    close: '17:00',
+    break_start: '',
+    break_end: '',
+  });
+});
+
+test('defaultHoursForDate cai no expediente padrão quando nenhum dia está ativo', () => {
+  assert.deepEqual(defaultHoursForDate('2026-11-16', toWorkingDaysDraft({})), {
+    open: '09:00',
+    close: '19:00',
+    break_start: '',
+    break_end: '',
+  });
+});
+
+test('buildDateOverridePayload valida e monta o payload da RPC', () => {
+  const payload = buildDateOverridePayload({
+    mode: 'open',
+    open: '14:00',
+    close: '18:00',
+    break_start: '',
+    break_end: '',
+    reason: '  Véspera de Natal  ',
+  });
+
+  assert.deepEqual(payload, {
+    mode: 'open',
+    open: '14:00',
+    close: '18:00',
+    breakStart: null,
+    breakEnd: null,
+    reason: 'Véspera de Natal',
+  });
+});
+
+test('buildDateOverridePayload recusa horário inválido', () => {
+  assert.throws(
+    () =>
+      buildDateOverridePayload({
+        mode: 'open',
+        open: '18:00',
+        close: '09:00',
+        break_start: '',
+        break_end: '',
+        reason: '',
+      }),
+    /fechamento/i,
+  );
+});
+
+test('buildDateOverridePayload limita o motivo a 120 caracteres', () => {
+  assert.throws(
+    () =>
+      buildDateOverridePayload({
+        mode: 'closed',
+        open: '09:00',
+        close: '19:00',
+        break_start: '',
+        break_end: '',
+        reason: 'a'.repeat(121),
+      }),
+    /120 caracteres/,
   );
 });
 

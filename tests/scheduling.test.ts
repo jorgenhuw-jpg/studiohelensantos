@@ -17,6 +17,7 @@ import {
   formatHm,
   overlaps,
   parseHm,
+  resolveWorkingDay,
   roundCurrency,
   summarizeServices,
   weekdayOfDate,
@@ -298,6 +299,99 @@ test('buildAvailableDates respeita a antecedência mínima', () => {
       leadTimeMinutes: 60, // primeiro horário seria 18:00, após o último possível
     }),
     ['2026-11-17', '2026-11-18'],
+  );
+});
+
+/* ----------------------------- datas especiais ----------------------------- */
+
+const override = (
+  date: string,
+  mode: 'open' | 'closed',
+  hours: Partial<{ open: string; close: string; break_start: string | null; break_end: string | null }> = {},
+) => ({
+  date,
+  mode,
+  open_time: hours.open ?? '09:00',
+  close_time: hours.close ?? '18:00',
+  break_start: hours.break_start ?? null,
+  break_end: hours.break_end ?? null,
+});
+
+test('resolveWorkingDay mantém a grade semanal sem exceção', () => {
+  const workingDays = allWorkingDays({ monday: { ...businessDay, enabled: false } });
+  assert.equal(resolveWorkingDay(DAY, workingDays, [])?.enabled, false);
+  assert.equal(resolveWorkingDay('2026-11-17', workingDays, [])?.enabled, true);
+});
+
+test('resolveWorkingDay libera uma data cujo dia da semana está desativado', () => {
+  const workingDays = allWorkingDays({ monday: { ...businessDay, enabled: false } });
+  const resolved = resolveWorkingDay(DAY, workingDays, [override(DAY, 'open')]);
+
+  assert.equal(resolved?.enabled, true);
+  assert.equal(resolved?.open, '09:00');
+  assert.equal(resolved?.close, '18:00');
+});
+
+test('resolveWorkingDay fecha uma data cujo dia da semana está ativo', () => {
+  const resolved = resolveWorkingDay(DAY, allWorkingDays(), [override(DAY, 'closed')]);
+  assert.equal(resolved?.enabled, false);
+});
+
+test('buildAvailableDates inclui data liberada fora da grade semanal', () => {
+  const workingDays = allWorkingDays({ monday: { ...businessDay, enabled: false } });
+  assert.deepEqual(
+    buildDates({
+      workingDays,
+      dateOverrides: [override(DAY, 'open')],
+    }),
+    [DAY, '2026-11-17', '2026-11-18'],
+  );
+});
+
+test('buildAvailableDates remove data fechada pela exceção', () => {
+  assert.deepEqual(
+    buildDates({ dateOverrides: [override(DAY, 'closed')] }),
+    ['2026-11-17', '2026-11-18'],
+  );
+});
+
+test('buildAvailableDates respeita o horário ajustado na exceção', () => {
+  assert.deepEqual(
+    buildDates({
+      fromDate: DAY,
+      toDate: DAY,
+      dateOverrides: [override(DAY, 'open', { open: '14:00', close: '15:00' })],
+    }),
+    [DAY],
+  );
+
+  assert.deepEqual(
+    buildDates({
+      fromDate: DAY,
+      toDate: DAY,
+      durationMinutes: 90,
+      dateOverrides: [override(DAY, 'open', { open: '14:00', close: '15:00' })],
+    }),
+    [],
+  );
+});
+
+test('buildAvailableDates respeita a pausa configurada na exceção', () => {
+  assert.deepEqual(
+    buildDates({
+      fromDate: DAY,
+      toDate: DAY,
+      durationMinutes: 60,
+      dateOverrides: [
+        override(DAY, 'open', {
+          open: '09:00',
+          close: '11:00',
+          break_start: '09:30',
+          break_end: '10:30',
+        }),
+      ],
+    }),
+    [],
   );
 });
 

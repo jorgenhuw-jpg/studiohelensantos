@@ -16,10 +16,11 @@ import {
   buildAvailableSlots,
   dayStartMs,
   evaluateCancellation,
+  resolveWorkingDay,
   summarizeServices,
-  weekdayOfDate,
   type AvailableSlot,
   type CancellationDecision,
+  type DateOverrideHours,
   type TimeRange,
 } from '@/utils/scheduling';
 import { salonToday } from '@/utils/date';
@@ -48,6 +49,19 @@ export async function getSalonSettings(): Promise<SalonSettings> {
   }
 
   return data;
+}
+
+/**
+ * Exceções por data específica. A tabela é pequena e é lida em uma única
+ * consulta, sem chamadas por dia (a janela é de no máximo 60 dias).
+ */
+export async function getDateOverrides(): Promise<DateOverrideHours[]> {
+  const { data, error } = await getSupabase()
+    .from('date_overrides')
+    .select('date, mode, open_time, close_time, break_start, break_end');
+
+  if (error) throw error;
+  return (data ?? []) as DateOverrideHours[];
 }
 
 /** Serviços ativos (opcionalmente restritos a uma lista de ids). */
@@ -116,9 +130,12 @@ export async function getAvailableSlots(
   if (input.services.length === 0) return [];
 
   const nowMs = input.nowMs ?? Date.now();
-  const settings = await getSalonSettings();
+  const [settings, overrides] = await Promise.all([
+    getSalonSettings(),
+    getDateOverrides(),
+  ]);
   const workingDays = (settings.working_days ?? {}) as unknown as WorkingDays;
-  const workingDay = workingDays[weekdayOfDate(input.date)];
+  const workingDay = resolveWorkingDay(input.date, workingDays, overrides);
 
   if (!workingDay?.enabled) return [];
 
@@ -163,9 +180,10 @@ export async function getMonthAvailability(
   const toMs = dayStartMs(input.toDate, SALON_UTC_OFFSET_MINUTES) + MS_PER_DAY;
   const nowMs = input.nowMs ?? Date.now();
 
-  const [settings, busy] = await Promise.all([
+  const [settings, busy, overrides] = await Promise.all([
     getSalonSettings(),
     getBusyRanges(fromMs, toMs),
+    getDateOverrides(),
   ]);
 
   const workingDays = (settings.working_days ?? {}) as unknown as WorkingDays;
@@ -175,6 +193,7 @@ export async function getMonthAvailability(
     fromDate: input.fromDate,
     toDate: input.toDate,
     workingDays,
+    dateOverrides: overrides,
     durationMinutes: summary.durationMinutes,
     cleaningMinutes: settings.cleaning_interval_minutes,
     busy,

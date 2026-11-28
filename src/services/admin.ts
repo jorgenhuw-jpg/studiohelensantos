@@ -4,6 +4,8 @@ import type {
   Appointment,
   BlockedSlot,
   BlockedSlotInsert,
+  DateOverride,
+  DateOverrideMode,
   LoyaltyCard,
   LoyaltyRedemption,
   Service,
@@ -206,6 +208,56 @@ export async function createBlockedSlot(input: BlockedSlotInsert): Promise<Block
 
 export async function deleteBlockedSlot(id: string): Promise<void> {
   const { error } = await getSupabase().from('blocked_slots').delete().eq('id', id);
+
+  if (error) throw error;
+}
+
+/* --------------------------- datas especiais ------------------------------- */
+
+/** Exceções por data específica, em ordem cronológica. */
+export async function listDateOverrides(): Promise<DateOverride[]> {
+  const { data, error } = await getSupabase()
+    .from('date_overrides')
+    .select('*')
+    .order('date');
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+export interface DateOverridePayload {
+  date: string;
+  mode: DateOverrideMode;
+  open: string;
+  close: string;
+  breakStart: string | null;
+  breakEnd: string | null;
+  reason: string | null;
+}
+
+/** Cria ou atualiza a exceção da data (a RPC valida permissão e audita). */
+export async function saveDateOverride(
+  payload: DateOverridePayload,
+): Promise<DateOverride> {
+  const { data, error } = await getSupabase().rpc('save_date_override', {
+    p_date: payload.date,
+    p_mode: payload.mode,
+    p_open: payload.open,
+    p_close: payload.close,
+    p_break_start: payload.breakStart,
+    p_break_end: payload.breakEnd,
+    p_reason: payload.reason,
+  });
+
+  if (error) throw error;
+  return data as DateOverride;
+}
+
+/** Remove a exceção da data (a RPC valida permissão e audita). */
+export async function deleteDateOverride(date: string): Promise<void> {
+  const { error } = await getSupabase().rpc('delete_date_override', {
+    p_date: date,
+  });
 
   if (error) throw error;
 }

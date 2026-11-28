@@ -25,6 +25,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 14 | `14_reset_operational_data.sql` | **Destrutivo e opcional**: apaga agendamentos, fidelidade, anamneses, bloqueios, despesas, auditoria e push; preserva usuários, serviços, categorias e configuração |
 | 15 | `15_promotional_package_validity.sql` | Vigência de pacotes promocionais (`promo_start_date`/`promo_end_date`), validação na escrita e pg_cron diário que desativa pacotes expirados |
 | 16 | `16_delete_client.sql` | Exclusão de cadastro de cliente via RPC (Administradora e Admin Manager), com bloqueio de autoexclusão/perfis administrativos e auditoria |
+| 17 | `17_date_overrides.sql` | Datas especiais: exceções por data específica que liberam ou fecham o atendimento, com horários próprios, RLS e auditoria |
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
@@ -33,8 +34,8 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os scripts 1 a 13, o 15 e o 16 na ordem acima. O script 14 é opcional e
-   destrutivo; em bancos já migrados, execute apenas os scripts 15 e 16 uma vez.
+2. Rode os scripts 1 a 13, o 15, o 16 e o 17 na ordem acima. O script 14 é opcional e
+   destrutivo; em bancos já migrados, execute apenas os scripts 15, 16 e 17 uma vez.
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -121,6 +122,13 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 - **`working_days`:** JSON no formato
   `{ "monday": { "enabled": boolean, "open": "HH:MM", "close": "HH:MM", "break_start": "HH:MM" | null, "break_end": "HH:MM" | null }, ... }`.
   Tipagem em `src/types/database.ts` (`WorkingDays`).
+- **`date_overrides`:** exceções por data específica (`AAAA-MM-DD`) gravadas na
+  tabela do script 17; `mode = 'open'` libera a data, `mode = 'closed'` fecha a
+  data, e os horários da linha prevalecem sobre o dia da semana. A leitura é
+  pública para usuários autenticados e a escrita passa pelas RPCs
+  `save_date_override` / `delete_date_override` (somente `admin` e
+  `admin_manager`, com registro em `admin_audit_log`). Mantido o limite de 60
+  dias da janela de agendamento.
 
 ## Reset (ambiente de desenvolvimento)
 

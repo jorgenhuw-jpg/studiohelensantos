@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/store/auth-context';
 
+import { DateOverridesEditor } from '@/components/admin/DateOverridesEditor';
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -222,6 +223,8 @@ export default function AdminSettingsScreen() {
           })}
         </View>
       </Card>
+
+      <DateOverridesEditor workingDays={draft.workingDays} />
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Intervalos e cancelamento</Text>

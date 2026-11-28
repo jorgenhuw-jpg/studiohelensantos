@@ -319,6 +319,57 @@ export interface Database {
         };
         Relationships: [];
       };
+      /** Exceções de agenda por data específica — database/17_date_overrides.sql */
+      date_overrides: {
+        Row: {
+          id: string;
+          date: string;
+          mode: Database['public']['Enums']['date_override_mode'];
+          open_time: string;
+          close_time: string;
+          break_start: string | null;
+          break_end: string | null;
+          reason: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          date: string;
+          mode?: Database['public']['Enums']['date_override_mode'];
+          open_time: string;
+          close_time: string;
+          break_start?: string | null;
+          break_end?: string | null;
+          reason?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          date?: string;
+          mode?: Database['public']['Enums']['date_override_mode'];
+          open_time?: string;
+          close_time?: string;
+          break_start?: string | null;
+          break_end?: string | null;
+          reason?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'date_overrides_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       anamnesis: {
         Row: {
           id: string;
@@ -614,9 +665,27 @@ export interface Database {
         Args: { p_client_id: string };
         Returns: undefined;
       };
+      /** Datas especiais — database/17_date_overrides.sql */
+      save_date_override: {
+        Args: {
+          p_date: string;
+          p_mode: Database['public']['Enums']['date_override_mode'];
+          p_open: string;
+          p_close: string;
+          p_break_start: string | null;
+          p_break_end: string | null;
+          p_reason: string | null;
+        };
+        Returns: Database['public']['Tables']['date_overrides']['Row'];
+      };
+      delete_date_override: {
+        Args: { p_date: string };
+        Returns: undefined;
+      };
     };
     Enums: {
       user_role: 'client' | 'admin' | 'admin_manager';
+      date_override_mode: 'open' | 'closed';
       appointment_status:
         | 'scheduled'
         | 'confirmed'
@@ -660,6 +729,11 @@ export type ExpenseUpdate = Tables['expenses']['Update'];
 export type BlockedSlot = Tables['blocked_slots']['Row'];
 export type BlockedSlotInsert = Tables['blocked_slots']['Insert'];
 export type BlockedSlotUpdate = Tables['blocked_slots']['Update'];
+
+export type DateOverride = Tables['date_overrides']['Row'];
+export type DateOverrideInsert = Tables['date_overrides']['Insert'];
+export type DateOverrideUpdate = Tables['date_overrides']['Update'];
+export type DateOverrideMode = PublicSchema['Enums']['date_override_mode'];
 
 export type Anamnesis = Tables['anamnesis']['Row'];
 export type AnamnesisInsert = Tables['anamnesis']['Insert'];

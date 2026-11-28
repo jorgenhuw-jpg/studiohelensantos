@@ -88,6 +88,40 @@ export function weekdayOfDate(date: string): WeekDay {
   return WEEKDAYS[new Date(noonMs).getUTCDay()];
 }
 
+/** Exceção de data específica, no formato em que vem do banco. */
+export interface DateOverrideHours {
+  date: string;
+  mode: 'open' | 'closed';
+  open_time: string;
+  close_time: string;
+  break_start: string | null;
+  break_end: string | null;
+}
+
+/**
+ * Horário efetivo do dia: a exceção da data prevalece sobre a grade semanal.
+ *
+ * Isso vale tanto para liberar um dia normalmente fechado quanto para fechar
+ * ou encurtar um dia normalmente aberto. Sem exceção, mantém a regra antiga.
+ */
+export function resolveWorkingDay(
+  date: string,
+  workingDays: WorkingDays,
+  overrides: readonly DateOverrideHours[] = [],
+): WorkingDay | undefined {
+  const exception = overrides.find((item) => item.date === date);
+
+  if (!exception) return workingDays[weekdayOfDate(date)];
+
+  return {
+    enabled: exception.mode === 'open',
+    open: exception.open_time,
+    close: exception.close_time,
+    break_start: exception.break_start,
+    break_end: exception.break_end,
+  };
+}
+
 /** Instante (epoch UTC) em que o dia do salão começa. */
 export function dayStartMs(date: string, offsetMinutes: number): number {
   const utcMidnightMs = Date.parse(`${date}T00:00:00Z`);
@@ -235,6 +269,8 @@ export interface BuildAvailableDatesInput {
   offsetMinutes: number;
   /** Antecedência mínima para agendar a partir de agora. */
   leadTimeMinutes?: number;
+  /** Exceções por data específica (prevalecem sobre `workingDays`). */
+  dateOverrides?: readonly DateOverrideHours[];
 }
 
 /**
@@ -243,6 +279,7 @@ export interface BuildAvailableDatesInput {
  * Usa `buildAvailableSlots` para cada dia, mantendo exatamente as mesmas regras
  * de funcionamento, pausa, higienização, bloqueios, agendamentos e antecedência.
  * Os intervalos ocupados são recebidos de uma única consulta de todo o período.
+ * Datas especiais configuradas pela administradora sobrescrevem o dia da semana.
  */
 export function buildAvailableDates(input: BuildAvailableDatesInput): string[] {
   const {
@@ -256,6 +293,7 @@ export function buildAvailableDates(input: BuildAvailableDatesInput): string[] {
     intervalMinutes,
     offsetMinutes,
     leadTimeMinutes,
+    dateOverrides,
   } = input;
 
   if (fromDate > toDate) return [];
@@ -266,7 +304,7 @@ export function buildAvailableDates(input: BuildAvailableDatesInput): string[] {
   while (cursor <= toDate) {
     const slots = buildAvailableSlots({
       date: cursor,
-      workingDay: workingDays[weekdayOfDate(cursor)],
+      workingDay: resolveWorkingDay(cursor, workingDays, dateOverrides),
       durationMinutes,
       cleaningMinutes,
       busy,
