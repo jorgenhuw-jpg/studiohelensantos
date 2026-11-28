@@ -126,14 +126,22 @@ export default function ClientBookingScreen() {
       if (photoRequestRef.current !== requestId) return;
 
       if (fresh) {
-        setPhotoNote(fresh === url ? 'Não foi possível gerar uma URL nova.' : null);
+        const renewed = fresh !== url;
+        setPhotoNote(
+          renewed
+            ? null
+            : 'Não foi possível gerar a URL assinada; a foto ficou sem endereço válido.',
+        );
         setPhotoPreview((current) => (current === url ? fresh : current));
+        // Sem assinatura nova, o valor é só o caminho do banco: consultá-lo
+        // cairia no rewrite do site e mostraria um falso HTTP 200/206.
+        if (photoDiagnosticsOn && renewed) {
+          setPhotoCheck(await inspectPhotoUrl(fresh));
+        }
       } else {
-        setPhotoNote('Não foi possível gerar a URL da foto.');
-      }
-
-      if (photoDiagnosticsOn && fresh) {
-        setPhotoCheck(await inspectPhotoUrl(fresh));
+        setPhotoNote(
+          'Não foi possível gerar a URL assinada; a foto ficou sem endereço válido.',
+        );
       }
     })();
   }

@@ -106,6 +106,10 @@ não mude.
 - URLs públicas antigas são convertidas para caminhos por
   `database/18_security_hardening.sql` — os arquivos permanecem no mesmo bucket.
 - Somente a administradora envia/edita/remove fotos.
+- A leitura do cliente depende da política `service_images_auth_read`. Ela usa
+  `storage.foldername(storage.objects.name)` para achar o serviço pelo primeiro
+  nível da pasta; usar `name` solto dentro do subquery resolve para
+  `services.name` e quebra a assinatura para clientes.
 
 Depois de rodar o script 18, confira na vitrine se as fotos continuam visíveis
 para uma cliente logada.

@@ -10,10 +10,11 @@
 --   4. Limites de tamanho em textos livres;
 --   5. Segredo do cron no Vault (sem texto em `cron.job`).
 --
--- ANTES DE RODAR: substitua <CRON_SECRET> pelo mesmo valor configurado como
--- secret CRON_SECRET da Edge Function `send-reminders` (mínimo 32 caracteres)
--- e <PROJECT_REF> pela ref do projeto. O script é idempotente; a cada execução
--- o segredo do cron é rotacionado no Vault.
+-- NOTA: Para configurar o cron (seção 5), substitua <CRON_SECRET> pelo mesmo
+-- valor configurado como secret CRON_SECRET da Edge Function `send-reminders`
+-- (mínimo 32 caracteres) e <PROJECT_REF> pela ref do projeto. Se os
+-- placeholders não forem preenchidos, as seções 1-4 serão aplicadas e a seção 5
+-- (cron) será ignorada com NOTICE, sem erro.
 -- ============================================================================
 
 -- ----------------------------------------------------------------------------
@@ -39,7 +40,7 @@ create policy "service_images_auth_read"
       or exists (
         select 1
         from public.services s
-        where s.id::text = (storage.foldername(name))[1]
+        where s.id::text = (storage.foldername(storage.objects.name))[1]
           and s.is_active
       )
     )
@@ -212,9 +213,11 @@ begin
   end if;
 
   for v_key in
-    select key from jsonb_object_keys(v_old)
+    select col
+    from jsonb_object_keys(v_old) as t(col)
     union
-    select key from jsonb_object_keys(v_new)
+    select col
+    from jsonb_object_keys(v_new) as t(col)
     order by 1
   loop
     if v_key not in ('created_at', 'updated_at')
@@ -287,12 +290,17 @@ create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron with schema extensions;
 create extension if not exists supabase_vault with schema vault;
 
-do $$
+do $do$
 declare
   v_secret text := '<CRON_SECRET>';
+  v_project_ref text := '<PROJECT_REF>';
+  v_url text;
+  v_cmd text;
 begin
-  if v_secret like '%<%' or v_secret like '%>%' or length(v_secret) < 32 then
-    raise exception 'Preencha o segredo do cron com ao menos 32 caracteres antes de rodar este script.';
+  if v_secret like '%<%' or v_secret like '%>%' or length(v_secret) < 32
+     or v_project_ref like '%<%' or v_project_ref like '%>%' then
+    raise notice 'Seção 5 (cron) ignorada: preencha <CRON_SECRET> (mín. 32 chars) e <PROJECT_REF> para configurar o cron.';
+    return;
   end if;
 
   delete from vault.secrets where name = 'shs_cron_secret';
@@ -301,28 +309,33 @@ begin
     'shs_cron_secret',
     'Segredo do cron send-reminders'
   );
-end $$;
 
-select cron.unschedule('send-push-reminders')
-where exists (select 1 from cron.job where jobname = 'send-push-reminders');
+  if exists (select 1 from cron.job where jobname = 'send-push-reminders') then
+    perform cron.unschedule('send-push-reminders');
+  end if;
 
-select cron.schedule(
-  'send-push-reminders',
-  '*/15 * * * *',
-  $$
-  select net.http_post(
-    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/send-reminders',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || coalesce(
-        (select decrypted_secret from vault.decrypted_secrets where name = 'shs_cron_secret'),
-        ''
-      )
-    ),
-    body := '{}'::jsonb
-  ) as request_id;
-  $$
-);
+  v_url := 'https://' || v_project_ref || '.supabase.co/functions/v1/send-reminders';
+  v_cmd := format(
+    $cmd$
+    select net.http_post(
+      url := %L,
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || coalesce(
+          (select decrypted_secret from vault.decrypted_secrets where name = 'shs_cron_secret'),
+          ''
+        )
+      ),
+      body := '{}'::jsonb
+    ) as request_id;
+    $cmd$,
+    v_url
+  );
+
+  perform cron.schedule('send-push-reminders', '*/15 * * * *', v_cmd);
+  raise notice 'Seção 5 (cron) configurada com sucesso.';
+end
+$do$;
 
 -- ============================================================================
 -- Verificações manuais (SQL Editor)
