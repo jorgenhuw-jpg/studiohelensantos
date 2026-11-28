@@ -142,6 +142,7 @@ export async function signInWithGoogle(): Promise<SocialSignInResult> {
 export async function signInAdminWithPassword(
   email: string,
   password: string,
+  captchaToken?: string,
 ): Promise<User> {
   const supabase = getSupabase();
   const cleanEmail = email.trim().toLowerCase();
@@ -153,6 +154,7 @@ export async function signInAdminWithPassword(
   const { data, error } = await supabase.auth.signInWithPassword({
     email: cleanEmail,
     password,
+    ...(captchaToken ? { options: { captchaToken } } : {}),
   });
 
   if (error) throw error;

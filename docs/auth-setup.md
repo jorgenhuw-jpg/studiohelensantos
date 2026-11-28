@@ -93,6 +93,10 @@ No painel: **Authentication > URL Configuration**.
 
 4. O app bloqueia o login administrativo de contas que não tenham
    `role = 'admin'` (a sessão é encerrada e uma mensagem é exibida).
+5. Na web, o login administrativo usa Cloudflare Turnstile: a Site Key pública
+   fica em `EXPO_PUBLIC_TURNSTILE_SITE_KEY` e o token é enviado ao Supabase.
+   Ative o CAPTCHA no Supabase somente após o deploy com o widget, senão o login
+   falha. O widget não aparece em builds nativos.
 
 ### Acesso Administrativo
 

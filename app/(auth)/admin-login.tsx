@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { BrandMark } from '@/components/brand/BrandMark';
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
+import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
+import { BrandMark } from '@/components/brand/BrandMark';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -34,6 +35,10 @@ export default function AdminLoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSignedOut, setShowSignedOut] = useState(params.signedOut === '1');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+
+  const turnstileSiteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
   if (isBootstrapping) {
     return <LoadingScreen brand message="Verificando sua sessão..." />;
@@ -67,17 +72,34 @@ export default function AdminLoginScreen() {
       return;
     }
 
+    if (Platform.OS === 'web') {
+      if (!turnstileSiteKey) {
+        setError('Verificação de segurança indisponível. Recarregue a página.');
+        return;
+      }
+      if (!captchaToken) {
+        setError('Aguarde a verificação de segurança para continuar.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     setError(null);
 
     try {
-      await signInAdminWithPassword(cleanEmail, password);
+      await signInAdminWithPassword(
+        cleanEmail,
+        password,
+        captchaToken ?? undefined,
+      );
 
       router.replace('/admin');
     } catch (loginError) {
       setError(getErrorMessage(loginError));
     } finally {
       setSubmitting(false);
+      setCaptchaToken(null);
+      setCaptchaReset((value) => value + 1);
     }
   }
 
@@ -126,6 +148,16 @@ export default function AdminLoginScreen() {
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
         />
+
+        {Platform.OS === 'web' && turnstileSiteKey ? (
+          <View style={styles.captcha}>
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              onTokenChange={setCaptchaToken}
+              resetSignal={captchaReset}
+            />
+          </View>
+        ) : null}
 
         <Button
           title="Entrar"
@@ -184,6 +216,11 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.lg,
+  },
+  captcha: {
+    minHeight: 70,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   footer: {
     marginTop: spacing.xxl,

@@ -83,8 +83,16 @@ não mude.
 ## 5. Login, cadastro e agendamentos
 
 - O limite real de login/cadastro fica no **Supabase Auth**. Configure rate
-  limits e CAPTCHA (Turnstile) no painel; o resfriamento no navegador é apenas
-  auxiliar e pode ser burlado.
+  limits no painel; o resfriamento no navegador é apenas auxiliar e pode ser
+  burlado.
+- CAPTCHA: o widget do Cloudflare Turnstile aparece somente na web, em
+  `/admin-login`, e envia `captchaToken` em `signInAdminWithPassword`. A Site Key
+  pública fica em `EXPO_PUBLIC_TURNSTILE_SITE_KEY` (Vercel, tipo **Config**); a
+  Secret Key fica apenas em **Authentication → Protection** no Supabase.
+- Ative **Enable CAPTCHA protection** no Supabase somente depois do deploy com o
+  widget. Sem o `captchaToken`, o login da administradora falha.
+- Builds nativos não renderizam o widget: se o CAPTCHA for ligado no projeto, o
+  login administrativo nativo precisa de adaptação separada.
 - `get_busy_intervals` aceita no máximo 62 dias por consulta.
 - Uma cliente autenticada pode criar no máximo 10 agendamentos por hora;
   administradoras ficam de fora.
