@@ -1,14 +1,92 @@
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+/** Comparação estável o bastante para não vazar o segredo por tempo de resposta. */
+function timingSafeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const max = Math.max(a.length, b.length);
+
+  for (let i = 0; i < max; i += 1) {
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+
+  return diff === 0;
+}
+
+/** Aceita `Authorization: Bearer` (preferencial) e `x-cron-secret` (legado). */
+function getCronToken(req: Request): string | null {
+  const authorization = req.headers.get('authorization');
+
+  if (authorization) {
+    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+    return match?.[1]?.trim() ?? null;
+  }
+
+  return req.headers.get('x-cron-secret')?.trim() ?? null;
+}
+
+/** Limite em memória por IP, por instância da Edge Function. */
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_PER_IP = 10;
+const rateHits = new Map<string, number[]>();
+
+function clientIp(req: Request): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0]?.trim() || 'desconhecido';
+  return req.headers.get('x-real-ip')?.trim() || 'desconhecido';
+}
+
+function consumeRateSlot(req: Request): boolean {
+  const now = Date.now();
+
+  if (rateHits.size > 500) {
+    for (const [key, values] of rateHits) {
+      if (!values.some((timestamp) => now - timestamp < RATE_WINDOW_MS)) {
+        rateHits.delete(key);
+      }
+    }
+  }
+
+  const key = clientIp(req);
+  const recent = (rateHits.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < RATE_WINDOW_MS,
+  );
+
+  if (recent.length >= RATE_MAX_PER_IP) {
+    rateHits.set(key, recent);
+    return false;
+  }
+
+  recent.push(now);
+  rateHits.set(key, recent);
+  return true;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405 });
+    return jsonResponse({ error: 'Método não permitido.' }, 405);
   }
 
   const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
-  if (CRON_SECRET) {
-    const provided = req.headers.get('x-cron-secret');
-    if (provided !== CRON_SECRET) {
-      return new Response('Unauthorized', { status: 401 });
-    }
+  if (!CRON_SECRET) {
+    console.error('CRON_SECRET não configurado');
+    return jsonResponse({ error: 'Configuração incompleta.' }, 500);
+  }
+
+  const providedToken = getCronToken(req);
+  if (!providedToken || !timingSafeEqual(providedToken, CRON_SECRET)) {
+    return jsonResponse({ error: 'Não autorizado.' }, 401);
+  }
+
+  if (!consumeRateSlot(req)) {
+    return jsonResponse({ error: 'Muitas requisições. Tente novamente mais tarde.' }, 429);
   }
 
   const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
@@ -16,10 +94,7 @@ Deno.serve(async (req) => {
   const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:contato@studiohelen.com';
 
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return new Response(JSON.stringify({ error: 'VAPID keys not configured' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: 'Configuração incompleta.' }, 500);
   }
 
   try {
@@ -27,11 +102,16 @@ Deno.serve(async (req) => {
     const webpushMod = await import('npm:web-push@3.6.7');
     const webpush = webpushMod.default ?? webpushMod;
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      { auth: { persistSession: false } },
-    );
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse({ error: 'Configuração incompleta.' }, 500);
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
+    });
 
     webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
@@ -60,7 +140,7 @@ Deno.serve(async (req) => {
 
       if (error) {
         console.error('query appointments failed', error);
-        return { sent: 0, removed: 0, appointments: 0, error: error.message };
+        return { sent: 0, removed: 0, appointments: 0, error: 'Falha ao consultar agendamentos.' };
       }
 
       const rows = (appointments ?? []) as any[];
@@ -137,15 +217,14 @@ Deno.serve(async (req) => {
     const result24h = await processKind('24h');
     const result2h = await processKind('2h');
 
-    return new Response(
-      JSON.stringify({ ok: true, now: now.toISOString(), reminders24h: result24h, reminders2h: result2h }),
-      { headers: { 'Content-Type': 'application/json' } },
-    );
+    return jsonResponse({
+      ok: true,
+      now: now.toISOString(),
+      reminders24h: result24h,
+      reminders2h: result2h,
+    });
   } catch (err) {
     console.error('function error', err);
-    return new Response(JSON.stringify({ error: String(err) }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse({ error: 'Falha interna.' }, 500);
   }
 });

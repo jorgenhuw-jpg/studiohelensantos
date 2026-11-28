@@ -100,7 +100,7 @@ comment on column public.services.duration_minutes is
 comment on column public.services.return_cycle_days is
   'Dias até o lembrete de retorno/recompra (card inteligente da Home).';
 comment on column public.services.before_after_images is
-  'URLs públicas no bucket service-images (Storage).';
+  'Caminhos no bucket privado service-images (Storage); o app gera URLs assinadas na leitura.';
 
 create index if not exists services_category_idx
   on public.services (category)

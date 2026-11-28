@@ -11,18 +11,18 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, spacing } from '@/constants/theme';
 import { getSupabase } from '@/lib/supabase';
 import {
+  clearCallbackUrl,
   completeSessionFromUrl,
   getCallbackErrorFromUrl,
 } from '@/services/auth';
 import { useAuth } from '@/store/auth-context';
-import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
 import { StyleSheet, Text, View } from 'react-native';
 
 /**
- * Retorno do OAuth (Google).
- * No web o Supabase pode concluir a sessão automaticamente; no nativo o
- * helper já troca o código antes de chegar aqui. Esta tela cobre os dois casos.
+ * Retorno do OAuth (Google), sempre via código PKCE.
+ * Tokens na URL são rejeitados e a barra de endereço é limpa assim que o
+ * callback é lido, no web e no nativo.
  */
 export default function AuthCallbackScreen() {
   const { session, profile, isBootstrapping, profileError } = useAuth();
@@ -47,6 +47,8 @@ export default function AuthCallbackScreen() {
 
         const providerError = url ? getCallbackErrorFromUrl(url) : null;
 
+        clearCallbackUrl();
+
         if (providerError) {
           if (active) setError(providerError);
           return;
@@ -55,7 +57,7 @@ export default function AuthCallbackScreen() {
         const supabase = getSupabase();
         const { data } = await supabase.auth.getSession();
 
-        // `detectSessionInUrl` (web) ou o fluxo nativo já concluíram a sessão.
+        // Sessão já estabelecida (por exemplo, retorno nativo já processado).
         if (data.session) return;
 
         if (!url) {
@@ -66,7 +68,7 @@ export default function AuthCallbackScreen() {
         }
 
         await completeSessionFromUrl(url);
-      } catch (callbackError) {
+      } catch {
         let hasSession = false;
 
         try {
@@ -77,12 +79,8 @@ export default function AuthCallbackScreen() {
         }
 
         if (active && !hasSession) {
-          setError(
-            getErrorMessage(
-              callbackError,
-              'Não foi possível concluir o login. Tente novamente.',
-            ),
-          );
+          // Não mostramos mensagens brutas do provedor/Supabase na tela.
+          setError('Não foi possível concluir o login. Tente novamente.');
         }
       } finally {
         if (active) setProcessing(false);

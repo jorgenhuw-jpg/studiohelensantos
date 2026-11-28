@@ -1,0 +1,126 @@
+# Segurança — estado após o endurecimento (28/11/2026)
+
+Este documento registra o que mudou no código/banco e o que **precisa ser feito
+manualmente** no Supabase/Vercel. Nenhuma credencial deve ser colada neste
+repositório.
+
+## 1. Rotação obrigatória de chaves já expostas
+
+Foram removidas chaves VAPID privadas que estavam em `docs/push-setup.md` e
+`docs/deploy.md`. Como estavam versionadas, a remoção do arquivo atual **não**
+apaga o histórico do Git.
+
+Faça agora:
+
+1. Gere um par VAPID novo (comando em `docs/push-setup.md`, seção 3).
+2. Atualize no Supabase: `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`.
+3. Atualize na Vercel: `EXPO_PUBLIC_VAPID_PUBLIC_KEY` e faça um redeploy.
+4. Peça às cliente(s) para desativar e reativar as notificações no perfil, para
+   assinar novamente com a nova chave pública.
+5. Considere revogar/rotacionar também qualquer outro segredo que tenha sido
+   colado em documentação ou histórico.
+
+## 2. Edge Function `send-reminders`
+
+- `CRON_SECRET` agora é **obrigatório**. Sem ele a função responde `500` e não
+  envia nada.
+- O chamador deve enviar `Authorization: Bearer <segredo>`. O cabeçalho legado
+  `x-cron-secret` ainda é aceito temporariamente.
+- A comparação usa tempo constante e as mensagens de erro são genéricas.
+- Há limite em memória de 10 chamadas por IP por minuto por instância.
+
+No Supabase:
+
+```powershell
+supabase secrets set CRON_SECRET=<segredo-aleatorio-com-32-caracteres-ou-mais>
+supabase functions deploy send-reminders
+```
+
+## 3. Cron com segredo no Vault
+
+`database/07_push_cron.sql` e `database/18_security_hardening.sql` agora gravam
+o segredo no **Supabase Vault** (`shs_cron_secret`) e o job lê o valor de lá.
+O texto do segredo não fica em `cron.job`.
+
+Antes de rodar os SQL:
+
+- substitua `<CRON_SECRET>` pelo mesmo valor do secret da Edge Function;
+- substitua `<PROJECT_REF>` por `ixbvejwhqfwucvqtgldy`;
+- use um segredo de no mínimo 32 caracteres (o script valida isso).
+
+Conferência:
+
+```sql
+select jobid, jobname, schedule from cron.job where jobname = 'send-push-reminders';
+select name, created_at from vault.decrypted_secrets where name = 'shs_cron_secret';
+```
+
+## 4. OAuth
+
+- `src/lib/supabase.ts` usa `flowType: 'pkce'` e `detectSessionInUrl: false`.
+- `app/auth/callback.tsx` aceita somente `code`, limpa a URL e nunca mostra
+  mensagens brutas do provedor.
+- Tokens em query/hash (`access_token`, `refresh_token`) são rejeitados.
+
+No Supabase (**Authentication > URL Configuration**):
+
+- mantenha apenas as URLs de retorno listadas em `docs/auth-setup.md`;
+- remova wildcards amplos de produção como `https://*.vercel.app/**`;
+- desligue fluxo implícito/híbrido se essa opção existir no painel;
+
+No Google Cloud, o redirect continua apontando para o callback do Supabase —
+não mude.
+
+## 5. Login, cadastro e agendamentos
+
+- O limite real de login/cadastro fica no **Supabase Auth**. Configure rate
+  limits e CAPTCHA (Turnstile) no painel; o resfriamento no navegador é apenas
+  auxiliar e pode ser burlado.
+- `get_busy_intervals` aceita no máximo 62 dias por consulta.
+- Uma cliente autenticada pode criar no máximo 10 agendamentos por hora;
+  administradoras ficam de fora.
+
+## 6. Fotos antes/depois
+
+- `service-images` agora é **privado**, com limite de 5 MB e apenas
+  JPEG/PNG/WebP.
+- O banco passa a guardar **caminhos**; o app gera URLs assinadas de 1 hora na
+  leitura (`src/services/service-images.ts`).
+- URLs públicas antigas são convertidas para caminhos por
+  `database/18_security_hardening.sql` — os arquivos permanecem no mesmo bucket.
+- Somente a administradora envia/edita/remove fotos.
+
+Depois de rodar o script 18, confira na vitrine se as fotos continuam visíveis
+para uma cliente logada.
+
+## 7. Auditoria
+
+Passam a ser auditados: `salon_settings`, `services`, `blocked_slots`,
+`expenses` e `loyalty_redemptions`. O log registra **quais colunas mudaram**,
+nunca os valores — evita CPF e observações dentro de `admin_audit_log`.
+
+## 8. Web
+
+- `public/sw.js` cacheia só o shell e assets estáticos. Rotas `/login`,
+  `/admin-login` e `/auth/callback` nunca são interceptadas/cacheadas.
+- `vercel.json` adiciona CSP, `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy` e `Cache-Control: no-store` no callback.
+
+Após o deploy, confirme no DevTools que não há erros de CSP no console e que o
+login social ainda funciona.
+
+## 9. Dependências
+
+`npm audit --omit=dev` agora reporta **0 vulnerabilidades**. Foi adicionado um
+`override` fixando `minimatch@11.0.9`, evitando o downgrade quebrável do Expo que
+o `npm audit fix --force` sugeria. Typecheck, testes e export web passaram com
+essa versão.
+
+## 10. Fora do escopo desta rodada
+
+- Sessão web continua em AsyncStorage/localStorage. Migrar para cookies
+  `HttpOnly + Secure + SameSite` exigiria SSR e mudaria a arquitetura PWA.
+- A proteção de deployment da Vercel permanece `vercel_authentication`;
+  nenhum bypass foi recriado.
+- Login Apple, biometria e linha do tempo visual (Etapa B) continuam
+  desativados/em standby.

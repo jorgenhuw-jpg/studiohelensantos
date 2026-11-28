@@ -3,6 +3,9 @@
 Guia para ativar o envio real dos lembretes (24h e 2h antes do atendimento) via
 Web Push. A assinatura do navegador e o service worker já estão no app.
 
+> Nenhuma chave privada ou segredo deve ser colado neste repositório. Os valores
+> abaixo são placeholders: gere os seus e guarde apenas no Supabase/Vercel.
+
 ## 1. Instalar a CLI do Supabase (uma vez)
 
 ```powershell
@@ -19,17 +22,37 @@ supabase login
 supabase link --project-ref ixbvejwhqfwucvqtgldy
 ```
 
-## 3. Configurar os secrets da Edge Function
+## 3. Gerar as chaves e configurar os secrets
+
+Gere um par VAPID novo (a chave pública vai para o app; a privada fica só no Supabase):
 
 ```powershell
-supabase secrets set VAPID_PUBLIC_KEY=BAxToSw9HP2QseXGvl3ABN-haMVdeGMIvzKfsgqhCmLY6znBV-I7wcB_9X7Daipnb_7lgDup8N4K1sjmj5ugkpo
-supabase secrets set VAPID_PRIVATE_KEY=vAQ3VfsZSLhXEcZDsGFZuxDjlyGCwMo8fnqh-SA2dIY
+node -e "const w=require('web-push'); const k=w.generateVAPIDKeys(); console.log('PUBLIC='+k.publicKey); console.log('PRIVATE='+k.privateKey)"
+```
+
+Defina os secrets (substitua pelos valores gerados):
+
+```powershell
+supabase secrets set VAPID_PUBLIC_KEY=<CHAVE_PUBLICA_GERADA>
+supabase secrets set VAPID_PRIVATE_KEY=<CHAVE_PRIVADA_GERADA>
 supabase secrets set VAPID_SUBJECT=mailto:contato@studiohelen.com
-supabase secrets set CRON_SECRET=um-segredo-longo-e-aleatorio
+supabase secrets set CRON_SECRET=<SEGREDO_ALEATORIO_COM_32_CARACTERES_OU_MAIS>
+```
+
+Gere o `CRON_SECRET` com:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 > `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` são fornecidos automaticamente
-> pela plataforma para a função.
+> pela plataforma para a função. A função agora exige `CRON_SECRET`: sem ele,
+> responde `500` e não envia nada.
+
+Se as chaves VAPID forem rotacionadas, as cliente(s) precisam desativar e
+reativar as notificações no perfil para assinar novamente com a nova chave
+pública. Atualize também `EXPO_PUBLIC_VAPID_PUBLIC_KEY` na Vercel e faça um
+redeploy.
 
 ## 4. Publicar a Edge Function
 
@@ -47,16 +70,22 @@ A função fica disponível em
    mesmo valor usado no passo 3.
 3. Rode o script no SQL Editor do Supabase.
 
-A função será chamada a cada 15 minutos.
+O script grava o segredo no **Supabase Vault** (com o nome `shs_cron_secret`) e
+cria o job lendo o valor de lá — o texto do segredo não fica em `cron.job`.
+A cada execução do script o segredo é rotacionado no Vault; mantenha o valor da
+Edge Function alinhado. A função será chamada a cada 15 minutos.
 
 ## 6. Testar
 
 ```powershell
 curl -X POST https://ixbvejwhqfwucvqtgldy.supabase.co/functions/v1/send-reminders `
   -H "Content-Type: application/json" `
-  -H "x-cron-secret: um-segredo-longo-e-aleatorio" `
+  -H "Authorization: Bearer <SEGREDO_ALEATORIO_COM_32_CARACTERES_OU_MAIS>" `
   -d "{}"
 ```
+
+O cabeçalho legado `x-cron-secret: <segredo>` ainda funciona temporariamente,
+mas o padrão novo é `Authorization: Bearer`.
 
 Resposta esperada: `{ "ok": true, "reminders24h": {...}, "reminders2h": {...} }`.
 

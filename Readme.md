@@ -11,7 +11,9 @@ O sistema atende a três perfis: **Cliente (`client`)**, **Administradora/Dona d
 > Inclui fidelidade configurável, PWA instalável em Android/iOS e **datas especiais**:
 > exceções por data específica que liberam ou fecham o atendimento com horários próprios
 > (`database/17_date_overrides.sql`). Login com Apple e autenticação biométrica não
-> estão habilitados nesta versão.
+> estão habilitados nesta versão. O endurecimento de segurança (cron no Vault,
+> OAuth PKCE, fotos com URLs assinadas, auditoria ampliada e CSP) está descrito
+> em `docs/security.md` e no script `database/18_security_hardening.sql`.
 
 ---
 

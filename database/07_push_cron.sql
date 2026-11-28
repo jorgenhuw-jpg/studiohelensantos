@@ -6,10 +6,11 @@
 -- Adiciona colunas de controle de lembrete em `appointments` e agenda a Edge
 -- Function `send-reminders` a cada 15 minutos via pg_cron + pg_net.
 --
+-- O segredo NÃO fica em texto no job: é guardado no Vault e lido na execução.
 -- Substitua antes de rodar:
 --   <PROJECT_REF>   -> ref do projeto (ex.: ixbvejwhqfwucvqtgldy)
 --   <CRON_SECRET>   -> o mesmo valor configurado como secret CRON_SECRET na
---                      Edge Function
+--                      Edge Function (mínimo de 32 caracteres)
 -- ============================================================================
 -- ----------------------------------------------------------------------------
 -- 1. Colunas de controle de lembrete
@@ -68,12 +69,30 @@ end;
 $$;
 
 -- ----------------------------------------------------------------------------
--- 3. Extensões e agendamento (pg_cron + pg_net)
+-- 3. Extensões, segredo no Vault e agendamento (pg_cron + pg_net)
 -- ----------------------------------------------------------------------------
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron with schema extensions;
+create extension if not exists supabase_vault with schema vault;
 
--- Remove agendamento anterior (se existir) e recria.
+-- Roda sempre que o script é executado: isso também rotaciona o segredo.
+do $$
+declare
+  v_secret text := '<CRON_SECRET>';
+begin
+  if v_secret = '<CRON_SECRET>' or length(v_secret) < 32 then
+    raise exception 'Substitua <CRON_SECRET> por um segredo de ao menos 32 caracteres antes de rodar este script.';
+  end if;
+
+  delete from vault.secrets where name = 'shs_cron_secret';
+  perform vault.create_secret(
+    v_secret,
+    'shs_cron_secret',
+    'Segredo do cron send-reminders'
+  );
+end $$;
+
+-- Remove agendamento anterior (se existir) e recria lendo o segredo do Vault.
 select cron.unschedule('send-push-reminders')
 where exists (select 1 from cron.job where jobname = 'send-push-reminders');
 
@@ -85,9 +104,17 @@ select cron.schedule(
     url := 'https://<PROJECT_REF>.supabase.co/functions/v1/send-reminders',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'x-cron-secret', '<CRON_SECRET>'
+      'Authorization', 'Bearer ' || coalesce(
+        (select decrypted_secret from vault.decrypted_secrets where name = 'shs_cron_secret'),
+        ''
+      )
     ),
     body := '{}'::jsonb
-  );
+  ) as request_id;
   $$
 );
+
+-- Conferência: o job não deve conter o valor do segredo em texto.
+select jobid, jobname, schedule, active
+from cron.job
+where jobname = 'send-push-reminders';

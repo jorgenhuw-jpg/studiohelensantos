@@ -12,10 +12,10 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 1 | `01_schema.sql` | Tipos (`user_role`, `appointment_status`), 8 tabelas, índices, triggers de `updated_at`, validação de serviços, criação automática de perfil e backfill |
 | 2 | `02_rls.sql` | `is_admin()`, guardas de negócio e políticas de RLS de todas as tabelas |
 | 3 | `03_seed.sql` | Configuração inicial do salão + os 10 serviços padrão (preços em R$ 0,00) |
-| 4 | `04_storage.sql` | Bucket público `service-images` e políticas de upload (somente admin) |
-| 5 | `05_scheduling.sql` | RPC `get_busy_intervals` (agenda ocupada sem expor clientes), gatilho `apply_appointment_outcome` (falta/conclusão + fidelidade) e RPC `waive_client_fine` (isenção de multa pela admin) |
+| 4 | `04_storage.sql` | Bucket privado `service-images`, leitura autenticada por URL assinada e upload/edição/exclusão somente admin |
+| 5 | `05_scheduling.sql` | RPC `get_busy_intervals` (com limite de 62 dias), rate limit de criação de agendamentos, gatilho `apply_appointment_outcome` (falta/conclusão + fidelidade) e RPC `waive_client_fine` |
 | 6 | `06_push.sql` | Tabela `push_subscriptions` (Web Push) com RLS por usuário |
-| 7 | `07_push_cron.sql` | Colunas de lembrete em `appointments`, extensões pg_cron/pg_net e agendamento da Edge Function |
+| 7 | `07_push_cron.sql` | Colunas de lembrete em `appointments`, extensões pg_cron/pg_net e agendamento da Edge Function com segredo no Vault |
 | 8 | `08_loyalty.sql` | Fidelidade configurável (colunas em `salon_settings` e `services`) + tabela `loyalty_redemptions` + gatilho atualizado |
 | 9 | `09_loyalty_discount.sql` | Desconto direto no agendamento, total histórico de pontos, aceite das regras e limites de troca |
 | 10 | `10_admin_manager.sql` | Hierarquia `admin_manager > admin > client`, níveis do ranking editáveis, ferramenta de teste e log de auditoria |
@@ -26,16 +26,22 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 15 | `15_promotional_package_validity.sql` | Vigência de pacotes promocionais (`promo_start_date`/`promo_end_date`), validação na escrita e pg_cron diário que desativa pacotes expirados |
 | 16 | `16_delete_client.sql` | Exclusão de cadastro de cliente via RPC (Administradora e Admin Manager), com bloqueio de autoexclusão/perfis administrativos e auditoria |
 | 17 | `17_date_overrides.sql` | Datas especiais: exceções por data específica que liberam ou fecham o atendimento, com horários próprios, RLS e auditoria |
+| 18 | `18_security_hardening.sql` | Endurecimento em banco existente: storage privado, limites de agenda/texto, auditoria ampliada e segredo do cron no Vault |
+
+> **Importante:** o script 18 exige substituir `<CRON_SECRET>` e `<PROJECT_REF>`.
+> Ele também rotaciona o segredo do cron no Vault; configure o mesmo valor como
+> secret `CRON_SECRET` da Edge Function antes de rodá-lo.
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
-> em qualquer projeto Supabase. Não é preciso instalar extensão: `gen_random_uuid()`
-> é nativo no PostgreSQL 13+.
+> em qualquer projeto Supabase. `gen_random_uuid()` é nativo no PostgreSQL 13+.
+> As extensões `pg_cron`, `pg_net` e `supabase_vault` são criadas pelos scripts 7 e 18.
 
 ## Passo a passo
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
-2. Rode os scripts 1 a 13, o 15, o 16 e o 17 na ordem acima. O script 14 é opcional e
-   destrutivo; em bancos já migrados, execute apenas os scripts 15, 16 e 17 uma vez.
+2. Rode os scripts 1 a 13, o 15, o 16, o 17 e o 18 na ordem acima. O script 14 é
+   opcional e destrutivo; em bancos já migrados, execute apenas os scripts 15, 16,
+   17 e 18 uma vez (preenchendo os placeholders do 18).
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -110,7 +116,9 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
   multa, total e `end_time` a partir dos preços/durações cadastrados
   (`prepare_client_appointment`). Na atualização, só pode confirmar, cancelar ou
   remarcar (remarcação recalcula `end_time`); não altera serviços, valores nem notas.
-- **Fotos antes/depois:** bucket público para leitura, escrita restrita à admin.
+- **Fotos antes/depois:** bucket privado `service-images`; leitura autenticada por
+  URL assinada de curta duração, escrita restrita à admin, limite de 5 MB e apenas
+  JPEG/PNG/WebP. O banco guarda caminhos (não URLs assinadas, que expiram).
 - **Anamnese e fidelidade:** um registro por cliente (`unique(client_id)`); a ficha é
   editável e o cartão é criado automaticamente junto com o perfil. Cliente lê o
   próprio cartão; somente a admin credita pontos.

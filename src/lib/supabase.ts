@@ -15,7 +15,9 @@ let client: SupabaseClient<Database> | null = null;
  *
  * Só é criado quando efetivamente usado, assim a Etapa 1 roda sem `.env`.
  * Sessão persistida em AsyncStorage (web e mobile); no mobile o refresh token
- * é renovado apenas com o app em primeiro plano.
+ * é renovado apenas com o app em primeiro plano. No web o callback PKCE é
+ * tratado explicitamente em `app/auth/callback.tsx`, então o Supabase não deve
+ * detectar tokens na URL automaticamente.
  */
 export function getSupabase(): SupabaseClient<Database> {
   if (!client) {
@@ -24,7 +26,8 @@ export function getSupabase(): SupabaseClient<Database> {
         storage: AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: Platform.OS === 'web',
+        detectSessionInUrl: false,
+        flowType: 'pkce',
       },
     });
 

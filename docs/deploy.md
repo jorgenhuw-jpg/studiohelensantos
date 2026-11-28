@@ -112,12 +112,10 @@ no perfil da cliente. A chave pública VAPID precisa estar configurada na Vercel
 ela é usada apenas por uma Edge Function agendada (cron) no Supabase que
 dispara os lembretes 24h e 2h antes do atendimento.
 
-Chave privada VAPID (guardar em **Supabase → Project Settings → Edge Functions
-→ Secrets** como `VAPID_PRIVATE_KEY`, nunca no repositório):
-
-```
-MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0h6MpYotdZNOmiS7lnUtWzqRvQKZe-EiutxD8CdVcwyhRANCAATlRG-elBCu40GWT3UcAre6B9StHdP-rd5zFns02lyYm4U-sRVc2D5gI_XsE9Gwt28-9KcI7szK1Cr18f3sFvmY
-```
+A chave privada VAPID **nunca** vai para o repositório. Gere um par novo e
+guarde a privada em **Supabase → Edge Functions → Secrets** como
+`VAPID_PRIVATE_KEY`; a pública vai para a Vercel como
+`EXPO_PUBLIC_VAPID_PUBLIC_KEY`. Veja `docs/push-setup.md`.
 
 A tabela `push_subscriptions` precisa existir no Supabase (rode
 `database/06_push.sql`).
@@ -130,5 +128,5 @@ A tabela `push_subscriptions` precisa existir no Supabase (rode
 | `Missing EXPO_PUBLIC_SUPABASE_URL` no console | Variáveis não configuradas na Vercel, ou faltou Redeploy |
 | Tela branca em `/login` | Rewrite ausente/alterado no `vercel.json` |
 | `redirect_uri_mismatch` | URL da Vercel não está nas Redirect URLs do Supabase |
-| Volta para `/login` em vez de `/complete-profile` | Sessão não persistiu: conferir `detectSessionInUrl` e cookies do navegador |
+| Volta para `/login` em vez de `/complete-profile` | Callback PKCE não concluiu: conferir redirect URLs, `flowType: 'pkce'` e se o provedor está no fluxo implícito |
 | Build falha por versão de Node | Conferir `engines.node` (`22.x`) |

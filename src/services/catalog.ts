@@ -2,6 +2,27 @@ import { getSupabase } from '@/lib/supabase';
 import type { Service, ServiceInsert, ServiceUpdate } from '@/types/database';
 import { base64ToBytes, extensionFromMime } from '@/utils/base64';
 
+import {
+  SERVICE_IMAGE_BUCKET,
+  serviceImagePath,
+  signServiceImages,
+} from './service-images';
+
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Grava sempre caminhos, nunca URLs assinadas (que expiram). */
+function normalizeImages<T extends { before_after_images?: string[] | null }>(input: T): T {
+  if (!input.before_after_images) return input;
+
+  return {
+    ...input,
+    before_after_images: input.before_after_images
+      .map((value) => serviceImagePath(value))
+      .filter((value): value is string => Boolean(value)),
+  };
+}
+
 export async function listAllServices(): Promise<Service[]> {
   const { data, error } = await getSupabase()
     .from('services')
@@ -10,30 +31,30 @@ export async function listAllServices(): Promise<Service[]> {
     .order('name');
 
   if (error) throw error;
-  return data ?? [];
+  return signServiceImages((data ?? []) as Service[]);
 }
 
 export async function createService(input: ServiceInsert): Promise<Service> {
   const { data, error } = await getSupabase()
     .from('services')
-    .insert(input)
+    .insert(normalizeImages(input))
     .select('*')
     .single();
 
   if (error) throw error;
-  return data;
+  return (await signServiceImages([data as Service]))[0];
 }
 
 export async function updateService(id: string, patch: ServiceUpdate): Promise<Service> {
   const { data, error } = await getSupabase()
     .from('services')
-    .update(patch)
+    .update(normalizeImages(patch))
     .eq('id', id)
     .select('*')
     .single();
 
   if (error) throw error;
-  return data;
+  return (await signServiceImages([data as Service]))[0];
 }
 
 export async function setServiceActive(id: string, isActive: boolean): Promise<Service> {
@@ -69,36 +90,42 @@ export async function uploadServiceImage(
   image: { base64: string; mimeType?: string | null },
 ): Promise<string> {
   const supabase = getSupabase();
-  const extension = extensionFromMime(image.mimeType);
+  const mimeType = (image.mimeType ?? 'image/jpeg').toLowerCase();
+
+  if (!ALLOWED_IMAGE_MIME.has(mimeType)) {
+    throw new Error('Use uma imagem JPEG, PNG ou WebP.');
+  }
+
+  const bytes = base64ToBytes(image.base64);
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES) {
+    throw new Error('A imagem deve ter até 5 MB.');
+  }
+
+  const extension = extensionFromMime(mimeType);
   const path = `${serviceId}/${Date.now()}-${Math.random()
     .toString(36)
     .slice(2, 9)}.${extension}`;
 
-  const bytes = base64ToBytes(image.base64);
-
   const { error } = await supabase.storage
-    .from('service-images')
+    .from(SERVICE_IMAGE_BUCKET)
     .upload(path, bytes, {
-      contentType: image.mimeType ?? 'image/jpeg',
+      contentType: mimeType,
       upsert: false,
     });
 
   if (error) throw error;
 
-  const { data } = supabase.storage.from('service-images').getPublicUrl(path);
-
-  return data.publicUrl;
+  // O bucket é privado: guardamos o caminho e assinamos na leitura.
+  return path;
 }
 
-export async function removeServiceImage(url: string): Promise<void> {
-  const marker = '/service-images/';
-  const index = url.indexOf(marker);
+export async function removeServiceImage(urlOrPath: string): Promise<void> {
+  const path = serviceImagePath(urlOrPath);
+  if (!path) return;
 
-  if (index === -1) return;
-
-  const path = decodeURIComponent(url.slice(index + marker.length).split('?')[0]);
-
-  const { error } = await getSupabase().storage.from('service-images').remove([path]);
+  const { error } = await getSupabase()
+    .storage.from(SERVICE_IMAGE_BUCKET)
+    .remove([path]);
 
   if (error) throw error;
 }

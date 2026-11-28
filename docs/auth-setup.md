@@ -26,17 +26,19 @@ No painel: **Authentication > URL Configuration**.
 - **Redirect URLs** (adicione todas, uma por linha):
   ```
   http://localhost:8081/auth/callback
-  http://localhost:8081/**
   studiohelen://auth/callback
   exp://**
   https://studiohelensantos.vercel.app/auth/callback
-  https://studiohelensantos.vercel.app/**
-  https://*.vercel.app/**
   ```
 
-> `exp://**` é necessário para testar o OAuth pelo **Expo Go**. Em build
-> standalone, o retorno é `studiohelen://auth/callback` (definido em
-> `app.json > scheme`).
+> Não mantenha `https://*.vercel.app/**` nem wildcards de produção: qualquer
+> deploy de preview poderia receber o código de autorização. `exp://**` é
+> necessário para testar no **Expo Go**; em build standalone o retorno é
+> `studiohelen://auth/callback` (definido em `app.json > scheme`).
+>
+> O app usa **PKCE** (`flowType: 'pkce'`). Se o provedor/Supabase tiver a opção
+> de fluxo implícito/híbrido, deixe-a desligada: tokens em query/hash são
+> rejeitados pelo callback.
 
 ---
 

@@ -31,25 +31,37 @@ returns table (
   ends_at timestamptz,
   kind text
 )
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select a.start_time, a.end_time, 'appointment'::text
-  from public.appointments a
-  where a.status in ('scheduled', 'confirmed')
-    and a.start_time < p_to
-    and a.end_time > p_from
+begin
+  if p_to <= p_from then
+    raise exception 'Intervalo inválido.';
+  end if;
 
-  union all
+  -- Evita varreduras longas/abuso de enumeracao da agenda.
+  if p_to - p_from > interval '62 days' then
+    raise exception 'Intervalo máximo permitido: 62 dias.';
+  end if;
 
-  select b.start_time, b.end_time, 'blocked'::text
-  from public.blocked_slots b
-  where b.start_time < p_to
-    and b.end_time > p_from
+  return query
+    select a.start_time, a.end_time, 'appointment'::text
+    from public.appointments a
+    where a.status in ('scheduled', 'confirmed')
+      and a.start_time < p_to
+      and a.end_time > p_from
 
-  order by 1;
+    union all
+
+    select b.start_time, b.end_time, 'blocked'::text
+    from public.blocked_slots b
+    where b.start_time < p_to
+      and b.end_time > p_from
+
+    order by 1;
+end;
 $$;
 
 comment on function public.get_busy_intervals(timestamptz, timestamptz) is
@@ -57,6 +69,50 @@ comment on function public.get_busy_intervals(timestamptz, timestamptz) is
 
 revoke all on function public.get_busy_intervals(timestamptz, timestamptz) from public;
 grant execute on function public.get_busy_intervals(timestamptz, timestamptz) to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 1.1 Rate limit de criação de agendamentos por cliente
+--
+-- Supabase Auth já limita login/cadastro (configurável no painel). Aqui evitamos
+-- que uma conta autenticada crie agendamentos em massa. Administradoras ficam
+-- de fora porque podem organizar a agenda da cliente.
+-- ----------------------------------------------------------------------------
+create or replace function public.guard_appointment_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_recent integer;
+begin
+  if tg_op <> 'INSERT' then
+    return new;
+  end if;
+
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  select count(*) into v_recent
+  from public.appointments
+  where client_id = new.client_id
+    and created_at > now() - interval '1 hour';
+
+  if v_recent >= 10 then
+    raise exception 'Muitos agendamentos em pouco tempo. Tente novamente mais tarde.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.guard_appointment_rate_limit() from public;
+
+drop trigger if exists appointments_rate_limit on public.appointments;
+create trigger appointments_rate_limit
+  before insert on public.appointments
+  for each row execute function public.guard_appointment_rate_limit();
 
 -- ----------------------------------------------------------------------------
 -- 2. Desfecho do agendamento

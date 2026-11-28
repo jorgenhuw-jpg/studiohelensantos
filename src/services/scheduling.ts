@@ -27,6 +27,8 @@ import { salonToday } from '@/utils/date';
 import { eligibleLoyaltySubtotal } from '@/utils/loyalty';
 import { isServiceAvailable } from '@/utils/service';
 
+import { signServiceImages } from './service-images';
+
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 
@@ -85,7 +87,10 @@ export async function getActiveServices(
 
   // A vigência é avaliada na leitura para valer na hora, sem depender do cron.
   const today = salonToday();
-  return (data ?? []).filter((service) => isServiceAvailable(service, today));
+  const active = (data as Service[]).filter((service) =>
+    isServiceAvailable(service, today),
+  );
+  return signServiceImages(active);
 }
 
 /* --------------------------------- agenda --------------------------------- */

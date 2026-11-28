@@ -1,6 +1,29 @@
 /* Service worker do Studio Helen Santos (PWA + Web Push). */
-const CACHE = 'shs-shell-v1';
-const SHELL = ['/', '/manifest.json', '/icons/icon-192.png'];
+const CACHE = 'shs-shell-v2';
+const SHELL = [
+  '/',
+  '/manifest.json',
+  '/icons/icon-192.png',
+  '/icons/apple-touch-icon.png',
+];
+const STATIC_PREFIXES = ['/assets/', '/icons/'];
+const NO_CACHE_PATHS = ['/auth/callback', '/login', '/admin-login'];
+
+function isCacheable(url) {
+  if (url.origin !== self.location.origin) return false;
+
+  const path = url.pathname;
+  if (NO_CACHE_PATHS.some((entry) => path === entry || path.startsWith(`${entry}/`))) {
+    return false;
+  }
+
+  return SHELL.includes(path) || STATIC_PREFIXES.some((prefix) => path.startsWith(prefix));
+}
+
+function canStore(response) {
+  if (!response || response.status !== 200 || response.type !== 'basic') return false;
+  return !/no-store|no-cache/i.test(response.headers.get('Cache-Control') || '');
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,20 +44,22 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-/* Necessário para o navegador considerar o app instalável. */
+/* Apenas o shell e assets estáticos são cacheados; rotas de login/callback nunca. */
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (!isCacheable(url)) return;
 
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        if (canStore(response)) {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
+          event.waitUntil(
+            caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined),
+          );
         }
         return response;
       })

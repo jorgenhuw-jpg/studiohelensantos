@@ -12,6 +12,31 @@ import { fetchProfile } from './users';
 export type SocialSignInResult = 'success' | 'canceled' | 'redirecting';
 
 /**
+ * Resfriamento local para tentativas de senha no mesmo navegador.
+ * Não substitui o rate limit do Supabase Auth — apenas evita disparos repetidos
+ * por clique duplo/erro de digitação.
+ */
+const PASSWORD_WINDOW_MS = 60_000;
+const PASSWORD_MAX_ATTEMPTS = 8;
+const passwordAttempts = new Map<string, number[]>();
+
+function consumePasswordAttempt(email: string): boolean {
+  const now = Date.now();
+  const recent = (passwordAttempts.get(email) ?? []).filter(
+    (timestamp) => now - timestamp < PASSWORD_WINDOW_MS,
+  );
+
+  if (recent.length >= PASSWORD_MAX_ATTEMPTS) {
+    passwordAttempts.set(email, recent);
+    return false;
+  }
+
+  recent.push(now);
+  passwordAttempts.set(email, recent);
+  return true;
+}
+
+/**
  * URL de retorno do OAuth.
  * - Web: /auth/callback no mesmo domínio (precisa estar na allowlist do Supabase).
  * - Nativo: deep link studiohelen://auth/callback (dev build) ou exp://... (Expo Go).
@@ -23,12 +48,15 @@ export function getOAuthRedirectUrl(): string {
   return Linking.createURL('auth/callback');
 }
 
-function parseCallbackUrl(url: string): {
+const CALLBACK_ERROR = 'Não foi possível concluir o login. Tente novamente.';
+
+interface CallbackParams {
   code: string | null;
-  accessToken: string | null;
-  refreshToken: string | null;
-  errorDescription: string | null;
-} {
+  /** Erro do provedor ou tokens implícitos/antigos na URL: nunca aceitamos. */
+  invalid: boolean;
+}
+
+function parseCallbackUrl(url: string): CallbackParams {
   const parsed = new URL(url);
   const search = new URLSearchParams(parsed.search);
   const hash = new URLSearchParams(parsed.hash.replace(/^#/, ''));
@@ -37,43 +65,44 @@ function parseCallbackUrl(url: string): {
 
   return {
     code: get('code'),
-    accessToken: get('access_token'),
-    refreshToken: get('refresh_token'),
-    errorDescription: get('error_description') ?? get('error'),
+    invalid: Boolean(
+      get('error') ||
+        get('error_description') ||
+        get('access_token') ||
+        get('refresh_token'),
+    ),
   };
 }
 
-/** Conclui a sessão a partir da URL de retorno (PKCE `code` ou tokens implícitos). */
-export async function completeSessionFromUrl(url: string): Promise<void> {
-  const supabase = getSupabase();
-  const { code, accessToken, refreshToken, errorDescription } = parseCallbackUrl(url);
+/** Remove code/erro/tokens da barra de endereço e do histórico do navegador. */
+export function clearCallbackUrl(): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
 
-  if (errorDescription) {
-    throw new Error(errorDescription);
+  try {
+    window.history.replaceState(null, '', window.location.pathname);
+  } catch {
+    // Ambientes sem History API apenas ignoram a limpeza.
   }
-
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) throw error;
-    return;
-  }
-
-  if (accessToken && refreshToken) {
-    const { error } = await supabase.auth.setSession({
-      access_token: accessToken,
-      refresh_token: refreshToken,
-    });
-    if (error) throw error;
-    return;
-  }
-
-  throw new Error('Não foi possível concluir o login. Tente novamente.');
 }
 
-/** Lê erros devolvidos pelo provedor na URL de callback (usado na tela /auth/callback). */
+/** Conclui a sessão somente com o `code` do fluxo PKCE. */
+export async function completeSessionFromUrl(url: string): Promise<void> {
+  const { code, invalid } = parseCallbackUrl(url);
+
+  if (invalid || !code) {
+    throw new Error(CALLBACK_ERROR);
+  }
+
+  const { error } = await getSupabase().auth.exchangeCodeForSession(code);
+  if (error) {
+    throw new Error(CALLBACK_ERROR);
+  }
+}
+
+/** Retorna uma mensagem genérica quando o provedor devolve erro na URL. */
 export function getCallbackErrorFromUrl(url: string): string | null {
   try {
-    return parseCallbackUrl(url).errorDescription;
+    return parseCallbackUrl(url).invalid ? CALLBACK_ERROR : null;
   } catch {
     return null;
   }
@@ -115,13 +144,19 @@ export async function signInAdminWithPassword(
   password: string,
 ): Promise<User> {
   const supabase = getSupabase();
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (!consumePasswordAttempt(cleanEmail)) {
+    throw new Error('Muitas tentativas. Aguarde um minuto antes de tentar novamente.');
+  }
 
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
+    email: cleanEmail,
     password,
   });
 
   if (error) throw error;
+  passwordAttempts.delete(cleanEmail);
 
   const profile = await fetchProfile(data.user.id);
 
