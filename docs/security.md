@@ -33,8 +33,12 @@ No Supabase:
 
 ```powershell
 supabase secrets set CRON_SECRET=<segredo-aleatorio-com-32-caracteres-ou-mais>
-supabase functions deploy send-reminders
+supabase functions deploy send-reminders --no-verify-jwt
 ```
+
+O `--no-verify-jwt` é necessário: o cron envia `Authorization: Bearer
+<CRON_SECRET>`, que não é um JWT do Supabase. A própria função valida o segredo
+antes de processar qualquer envio.
 
 ## 3. Cron com segredo no Vault
 
@@ -48,12 +52,17 @@ Antes de rodar os SQL:
 - substitua `<PROJECT_REF>` por `ixbvejwhqfwucvqtgldy`;
 - use um segredo de no mínimo 32 caracteres (o script valida isso).
 
-Conferência:
+Conferência (rode cada `select` separadamente — a CLI mostra apenas o último
+resultado quando há vários em um lote):
 
 ```sql
-select jobid, jobname, schedule from cron.job where jobname = 'send-push-reminders';
+select jobid, jobname, schedule, active from cron.job where jobname = 'send-push-reminders';
 select name, created_at from vault.decrypted_secrets where name = 'shs_cron_secret';
 ```
+
+A role usada pela CLI **não consegue ler** `decrypted_secret` do Vault. Guarde o
+segredo em um cofre antes de aplicar o script: depois de gravado no Supabase ele
+não pode mais ser recuperado daqui.
 
 ## 4. OAuth
 

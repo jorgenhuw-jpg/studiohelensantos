@@ -291,8 +291,8 @@ do $$
 declare
   v_secret text := '<CRON_SECRET>';
 begin
-  if v_secret = '<CRON_SECRET>' or length(v_secret) < 32 then
-    raise exception 'Substitua <CRON_SECRET> por um segredo de ao menos 32 caracteres antes de rodar este script.';
+  if v_secret like '%<%' or v_secret like '%>%' or length(v_secret) < 32 then
+    raise exception 'Preencha o segredo do cron com ao menos 32 caracteres antes de rodar este script.';
   end if;
 
   delete from vault.secrets where name = 'shs_cron_secret';
