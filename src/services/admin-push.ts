@@ -26,6 +26,23 @@ export async function getAdminPushState(): Promise<AdminPushState> {
   return { supported: true, enabled: count > 0 };
 }
 
+/** Confere se a inscrição existente usa a chave VAPID atual do ambiente. */
+function usesCurrentVapidKey(subscription: PushSubscription, publicKey: string): boolean {
+  const serverKey = subscription.options?.applicationServerKey;
+  if (!serverKey) return false;
+
+  const expected = urlBase64ToUint8Array(publicKey);
+  const actual = new Uint8Array(serverKey);
+
+  if (actual.length !== expected.length) return false;
+
+  for (let i = 0; i < actual.length; i += 1) {
+    if (actual[i] !== expected[i]) return false;
+  }
+
+  return true;
+}
+
 /** Pede permissão e inscreve este aparelho nas notificações administrativas. */
 export async function enableAdminPush(): Promise<void> {
   if (!isPushSupported()) {
@@ -50,8 +67,15 @@ export async function enableAdminPush(): Promise<void> {
   }
 
   const existing = await registration.pushManager.getSubscription();
+
+  if (existing && !usesCurrentVapidKey(existing, publicKey)) {
+    // A chave VAPID mudou (rotação). Descarta a inscrição antiga para o envio
+    // não falhar com 403.
+    await existing.unsubscribe();
+  }
+
   const subscription =
-    existing ??
+    (await registration.pushManager.getSubscription()) ??
     (await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
