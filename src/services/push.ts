@@ -1,5 +1,4 @@
 import { getSupabase } from '@/lib/supabase';
-import type { PushSubscriptionInsert } from '@/types/database';
 import { getVapidPublicKey, urlBase64ToUint8Array } from '@/utils/push';
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
@@ -33,20 +32,17 @@ export async function subscribeToPush(
 export async function savePushSubscription(subscription: PushSubscriptionJSON): Promise<void> {
   const user = (await getSupabase().auth.getUser()).data.user;
   if (!user || !subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
-    return;
+    throw new Error('Inscrição de notificação inválida.');
   }
 
-  const payload: PushSubscriptionInsert = {
-    user_id: user.id,
-    endpoint: subscription.endpoint,
-    p256dh: subscription.keys.p256dh,
-    auth: subscription.keys.auth,
-    user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
-  };
+  const { error } = await getSupabase().rpc('save_push_subscription', {
+    p_endpoint: subscription.endpoint,
+    p_p256dh: subscription.keys.p256dh,
+    p_auth: subscription.keys.auth,
+    p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+  });
 
-  await getSupabase()
-    .from('push_subscriptions')
-    .upsert(payload, { onConflict: 'endpoint' });
+  if (error) throw error;
 }
 
 export async function removePushSubscription(endpoint: string): Promise<void> {

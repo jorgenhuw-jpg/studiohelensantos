@@ -58,18 +58,23 @@ A função fica em:
 
 Ela usa os mesmos secrets da `send-reminders`; não é preciso criar outro.
 
-## 2. Rodar a migração
+## 2. Rodar as migrações
 
 1. Abra `database/21_admin_push.sql`.
 2. Substitua `<PROJECT_REF>` por `ixbvejwhqfwucvqtgldy`.
 3. Rode no SQL Editor do Supabase.
+4. Rode também `database/22_push_subscription_transfer.sql` (não tem placeholders).
 
-O script cria:
+O script 21 cria:
 
 - tabela `admin_notifications` (fila + log), com RLS de leitura só para admin;
 - RPC `claim_admin_notifications` (claim atômico usado pela função);
 - trigger `appointments_notify_admin` em `appointments`;
 - job `send-admin-push` a cada 5 minutos, lendo o segredo do Vault.
+
+O script 22 cria a RPC `save_push_subscription`, que grava/transfere a inscrição
+do navegador para a conta autenticada. Sem ela, ativar as notificações em um
+aparelho que já estava inscrito em outra conta falha na RLS.
 
 Conferência:
 
@@ -119,5 +124,7 @@ curl -X POST https://ixbvejwhqfwucvqtgldy.supabase.co/functions/v1/send-admin-pu
 | `sent: 0` / "Nenhuma inscrição ativa" | Nenhum aparelho ativou as notificações, ou a inscrição foi removida (404/410). |
 | Notificação não aparece no iPhone | PWA não instalado na tela de início ou iOS anterior ao 16.4. |
 | Agendamento criado mas nada na fila | Migração 21 não rodou ou trigger `appointments_notify_admin` ausente. |
+| "Não foi possível salvar a inscrição" ao ativar | Migração 22 não rodou, ou o aparelho já estava inscrito em outra conta (a RPC agora transfere para admin/manager). |
+| "Este aparelho já está inscrito em outra conta" | Um cliente tentou ativar em um aparelho cujo endpoint pertence a outra conta. Desative nessa conta ou use o Admin Manager. |
 | Fila parada em `pending` | Job `send-admin-push` inativo ou função não publicada. |
 | Fila parada em `processing` | Função caiu no meio; o claim a cada 5 min devolve para `failed` após 10 min. |

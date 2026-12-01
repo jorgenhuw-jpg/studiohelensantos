@@ -677,6 +677,16 @@ export interface Database {
         Args: { p_enabled: boolean };
         Returns: boolean;
       };
+      /** Inscrição/transferência de Web Push — database/22_push_subscription_transfer.sql */
+      save_push_subscription: {
+        Args: {
+          p_endpoint: string;
+          p_p256dh: string;
+          p_auth: string;
+          p_user_agent?: string | null;
+        };
+        Returns: string;
+      };
       set_user_role: {
         Args: { p_user_id: string; p_role: Database['public']['Enums']['user_role'] };
         Returns: undefined;
