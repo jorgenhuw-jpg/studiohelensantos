@@ -1,4 +1,4 @@
-# Aviso de novo agendamento (Web Push) — Admin Manager
+# Aviso de novo agendamento (Web Push) — administração
 
 Notificação gratuita para os aparelhos da administração sempre que um
 agendamento é criado — pela cliente ou pela própria administradora. Não usa
@@ -85,10 +85,15 @@ select status, count(*) from public.admin_notifications group by status;
 
 ## 3. Ativar no aparelho da administradora
 
-No app: **Admin Manager → Notificações → Avisar novos agendamentos**.
+No app: **Admin Manager → Notificações** ou **Configurações → Notificações →
+Avisar novos agendamentos**. A tela vale para as contas `admin` e
+`admin_manager`; cada aparelho precisa ser ativado separadamente.
 
+- Todos os aparelhos inscritos recebem o aviso de **qualquer** agendamento novo,
+  criado pela cliente ou pela administradora.
 - Autorize a permissão de notificação quando o navegador pedir.
-- Use **Enviar notificação de teste** para confirmar.
+- Use **Enviar notificação de teste** para confirmar (o teste vai só para os
+  aparelhos do próprio usuário logado).
 - Repita em cada aparelho que deve receber os avisos (celular, tablet, desktop).
 - **iPhone/iPad:** instale o PWA na tela de início (iOS 16.4+) antes de ativar.
 
@@ -125,6 +130,6 @@ curl -X POST https://ixbvejwhqfwucvqtgldy.supabase.co/functions/v1/send-admin-pu
 | Notificação não aparece no iPhone | PWA não instalado na tela de início ou iOS anterior ao 16.4. |
 | Agendamento criado mas nada na fila | Migração 21 não rodou ou trigger `appointments_notify_admin` ausente. |
 | "Não foi possível salvar a inscrição" ao ativar | Migração 22 não rodou, ou o aparelho já estava inscrito em outra conta (a RPC agora transfere para admin/manager). |
-| "Este aparelho já está inscrito em outra conta" | Um cliente tentou ativar em um aparelho cujo endpoint pertence a outra conta. Desative nessa conta ou use o Admin Manager. |
+| "Este aparelho já está inscrito em outra conta" | Um cliente tentou ativar em um aparelho cujo endpoint pertence a outra conta. Desative nessa conta ou entre com uma conta `admin`/`admin_manager`. |
 | Fila parada em `pending` | Job `send-admin-push` inativo ou função não publicada. |
 | Fila parada em `processing` | Função caiu no meio; o claim a cada 5 min devolve para `failed` após 10 min. |

@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
       const result = await sendToSubscriptions(list, {
         title: 'Teste de notificação',
         body: 'Se este aviso apareceu, as notificações estão funcionando neste aparelho.',
-        url: '/admin/manager/notifications',
+        url: '/admin/notifications',
         tag: 'admin-push-test',
       });
 

@@ -18,7 +18,7 @@ type ToolHref =
   | '/admin/manager/levels'
   | '/admin/manager/tests'
   | '/admin/manager/diagnostics'
-  | '/admin/manager/notifications'
+  | '/admin/notifications'
   | '/admin/manager/audit';
 
 const TOOLS: {
@@ -55,7 +55,7 @@ const TOOLS: {
     icon: 'notifications-outline',
     title: 'Notificações',
     description: 'Ativar o aviso de novos agendamentos neste aparelho.',
-    href: '/admin/manager/notifications',
+    href: '/admin/notifications',
   },
   {
     icon: 'receipt-outline',

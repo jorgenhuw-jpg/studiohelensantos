@@ -359,6 +359,28 @@ export default function AdminSettingsScreen() {
         </View>
       </Card>
 
+      <Card style={styles.card}>
+        <Text style={styles.cardTitle}>Notificações</Text>
+        <Text style={styles.cardDescription}>
+          Ative neste aparelho para receber um aviso sempre que um agendamento for criado.
+        </Text>
+        <Pressable
+          style={styles.linkRow}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir notificações de novos agendamentos"
+          onPress={() => router.push('/admin/notifications' as never)}
+        >
+          <View style={styles.linkIcon}>
+            <Ionicons name="notifications-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.linkText}>
+            <Text style={styles.linkTitle}>Avisar novos agendamentos</Text>
+            <Text style={styles.linkDescription}>Ativar ou testar neste aparelho.</Text>
+          </View>
+          <Ionicons name="chevron-forward-outline" size={20} color={colors.textMuted} />
+        </Pressable>
+      </Card>
+
       <Button
         title="Salvar configurações"
         size="lg"
@@ -433,5 +455,34 @@ const styles = StyleSheet.create({
   fieldError: {
     fontSize: fontSize.xs,
     color: colors.danger,
+  },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  linkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.background,
+  },
+  linkText: {
+    flex: 1,
+    gap: 2,
+  },
+  linkTitle: {
+    fontSize: fontSize.sm,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  linkDescription: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
 });
