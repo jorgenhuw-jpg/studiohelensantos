@@ -16,8 +16,9 @@
 --   • todos os agendamentos (scheduled/confirmed/completed/canceled/no_show);
 --   • cartões e resgates de fidelidade;
 --   • anamneses, bloqueios de agenda, despesas;
---   • log de auditoria e inscrições de push (clientes deverão reativar as
---     notificações no app após o reset).
+--   • log de auditoria, inscrições de push e fila de avisos da administração
+--     (clientes e administração deverão reativar as notificações no app após o
+--     reset).
 --
 -- ZERA:
 --   • users.pending_fine_amount.
@@ -29,6 +30,7 @@
 
 begin;
 
+  delete from public.admin_notifications;
   delete from public.appointments;
   delete from public.loyalty_redemptions;
   delete from public.loyalty_cards;
@@ -57,6 +59,7 @@ select
   (select count(*) from public.blocked_slots)     as blocked_slots,
   (select count(*) from public.expenses)          as expenses,
   (select count(*) from public.admin_audit_log)   as audit_log,
+  (select count(*) from public.admin_notifications) as admin_notifications,
   (select count(*) from public.push_subscriptions) as push_subscriptions,
   (select count(*) from public.users)             as users_preservados,
   (select count(*) from public.services)          as services_preservados,

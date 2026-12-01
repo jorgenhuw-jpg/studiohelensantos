@@ -18,6 +18,7 @@ type ToolHref =
   | '/admin/manager/levels'
   | '/admin/manager/tests'
   | '/admin/manager/diagnostics'
+  | '/admin/manager/notifications'
   | '/admin/manager/audit';
 
 const TOOLS: {
@@ -49,6 +50,12 @@ const TOOLS: {
     title: 'Diagnóstico de fotos',
     description: 'Ativar ou desativar o status de carregamento na vitrine.',
     href: '/admin/manager/diagnostics',
+  },
+  {
+    icon: 'notifications-outline',
+    title: 'Notificações',
+    description: 'Ativar o aviso de novos agendamentos neste aparelho.',
+    href: '/admin/manager/notifications',
   },
   {
     icon: 'receipt-outline',

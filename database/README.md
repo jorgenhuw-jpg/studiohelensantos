@@ -29,10 +29,14 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 18 | `18_security_hardening.sql` | Endurecimento em banco existente: storage privado, limites de agenda/texto, auditoria ampliada e segredo do cron no Vault |
 | 19 | `19_photo_diagnostics.sql` | Flag de diagnóstico das fotos da vitrine, ligado/desligado somente pelo Admin Manager via RPC |
 | 20 | `20_fix_audit_row_change.sql` | Hotfix de `audit_row_change()` (coluna `key` inexistente no `jsonb_object_keys`) |
+| 21 | `21_admin_push.sql` | Fila `admin_notifications`, trigger de novo agendamento, RPC de claim e cron de 5 min para o Web Push da administração |
 
 > **Importante:** o script 18 exige substituir `<CRON_SECRET>` e `<PROJECT_REF>`.
 > Ele também rotaciona o segredo do cron no Vault; configure o mesmo valor como
 > secret `CRON_SECRET` da Edge Function antes de rodá-lo.
+>
+> O script 21 exige substituir `<PROJECT_REF>` (ref do projeto). Ele reaproveita o
+> `CRON_SECRET` já existente no Vault e não cria segredo novo.
 
 > Os arquivos usam `auth.users`, `storage.buckets` e `storage.objects`, que já existem
 > em qualquer projeto Supabase. `gen_random_uuid()` é nativo no PostgreSQL 13+.
@@ -43,7 +47,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 1. Crie um projeto em <https://supabase.com/dashboard>.
 2. Rode os scripts 1 a 13, o 15, o 16, o 17 e o 18 na ordem acima. O script 14 é
    opcional e destrutivo; em bancos já migrados, execute apenas os scripts 15, 16,
-   17, 18, 19 e 20 uma vez (preenchendo os placeholders do 18).
+   17, 18, 19, 20 e 21 uma vez (preenchendo os placeholders do 18 e do 21).
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -145,6 +149,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 Para recomeçar do zero em um projeto de teste:
 
 ```sql
+drop table if exists public.admin_notifications cascade;
 drop table if exists public.push_subscriptions cascade;
 drop table if exists public.loyalty_redemptions cascade;
 drop table if exists public.loyalty_cards cascade;
@@ -166,6 +171,8 @@ drop function if exists public.is_admin() cascade;
 drop function if exists public.get_busy_intervals(timestamptz, timestamptz) cascade;
 drop function if exists public.apply_appointment_outcome() cascade;
 drop function if exists public.waive_client_fine(uuid) cascade;
+drop function if exists public.claim_admin_notifications(integer, uuid) cascade;
+drop function if exists public.enqueue_admin_notification() cascade;
 
 drop type if exists public.appointment_status;
 drop type if exists public.user_role;

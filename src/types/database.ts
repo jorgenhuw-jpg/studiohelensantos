@@ -493,6 +493,47 @@ export interface Database {
           },
         ];
       };
+      admin_notifications: {
+        Row: {
+          id: string;
+          appointment_id: string;
+          status: 'pending' | 'processing' | 'sent' | 'failed';
+          attempts: number;
+          last_error: string | null;
+          created_at: string;
+          processing_started_at: string | null;
+          processed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          appointment_id: string;
+          status?: 'pending' | 'processing' | 'sent' | 'failed';
+          attempts?: number;
+          last_error?: string | null;
+          created_at?: string;
+          processing_started_at?: string | null;
+          processed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          appointment_id?: string;
+          status?: 'pending' | 'processing' | 'sent' | 'failed';
+          attempts?: number;
+          last_error?: string | null;
+          created_at?: string;
+          processing_started_at?: string | null;
+          processed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'admin_notifications_appointment_id_fkey';
+            columns: ['appointment_id'];
+            isOneToOne: true;
+            referencedRelation: 'appointments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       loyalty_redemptions: {
         Row: {
           id: string;

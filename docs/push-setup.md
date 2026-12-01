@@ -95,7 +95,6 @@ Resposta esperada: `{ "ok": true, "reminders24h": {...}, "reminders2h": {...} }`
 - Apenas agendamentos com status `scheduled`/`confirmed` geram lembrete, e cada
   lembrete é enviado uma única vez (colunas `reminder_24h_sent_at` /
   `reminder_2h_sent_at`).
-- Alertas imediatos para a administradora (novos agendamentos, confirmações,
-  cancelamentos) não estão implementados nesta versão — podem ser adicionados
-  via webhooks/Database Webhooks apontando para a mesma função com um payload
-  de evento.
+- Alertas imediatos para a administradora agora existem: veja
+  `docs/admin-push.md` (Edge Function `send-admin-push`, fila
+  `admin_notifications` e cron de 5 minutos).

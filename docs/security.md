@@ -121,6 +121,20 @@ erros de CSP e falhas na renovação da URL assinada — sem exibir o token da U
 A alteração do flag é auditada pelo trigger de `salon_settings`. **Desative o
 diagnóstico depois de investigar.**
 
+## 6.1 Aviso de novo agendamento (Web Push)
+
+- A Edge Function `send-admin-push` usa o **mesmo `CRON_SECRET`** da
+  `send-reminders`; não há segredo novo.
+- O modo `test` aceita apenas o JWT de uma sessão `admin`/`admin_manager` e envia
+  somente para os aparelhos do próprio usuário.
+- A fila `admin_notifications` tem leitura restrita a `is_admin()` e escrita
+  apenas por `service_role`/trigger `security definer`.
+- O claim é atômico (`claim_admin_notifications`) para o trigger e o cron não
+  duplicarem o envio.
+- A notificação nunca bloqueia a criação do agendamento: `pg_net` é assíncrono e
+  a chamada fica em bloco de exceção.
+- Configuração completa em `docs/admin-push.md`.
+
 ## 7. Auditoria
 
 Passam a ser auditados: `salon_settings`, `services`, `blocked_slots`,

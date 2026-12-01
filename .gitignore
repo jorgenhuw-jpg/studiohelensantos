@@ -42,6 +42,9 @@ yarn-error.*
 /ios
 /android
 
+# supabase CLI
+supabase/.temp/
+
 # vercel
 .vercel/
 
