@@ -57,7 +57,9 @@ export async function enableAdminPush(): Promise<void> {
   const permission = await requestPushPermission();
   if (permission !== 'granted') {
     throw new Error(
-      'Permissão de notificação não concedida. Autorize nas configurações do navegador.',
+      permission === 'denied'
+        ? 'As notificações estão bloqueadas neste navegador. Libere no cadeado ao lado do endereço → Permissões → Notificações → Permitir e recarregue a página.'
+        : 'A permissão de notificação não foi concedida. Toque em “Permitir” quando o navegador perguntar.',
     );
   }
 

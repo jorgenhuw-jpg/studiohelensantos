@@ -16,11 +16,14 @@ import {
   sendAdminPushTest,
 } from '@/services/admin-push';
 import { getErrorMessage } from '@/utils/errors';
+import { getPushPermission } from '@/utils/push';
+import type { PushPermission } from '@/utils/push';
 
 export default function AdminNotificationsScreen() {
   const router = useRouter();
   const [supported, setSupported] = useState(true);
   const [enabled, setEnabled] = useState(false);
+  const [permission, setPermission] = useState<PushPermission>('default');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -34,6 +37,7 @@ export default function AdminNotificationsScreen() {
       const state = await getAdminPushState();
       setSupported(state.supported);
       setEnabled(state.enabled);
+      setPermission(getPushPermission());
     } catch (reason) {
       setError(getErrorMessage(reason));
     } finally {
@@ -62,6 +66,7 @@ export default function AdminNotificationsScreen() {
       else await disableAdminPush();
 
       await refreshEnabled();
+      setPermission(getPushPermission());
       setSuccess(
         value
           ? 'Notificações ativadas neste aparelho.'
@@ -69,6 +74,7 @@ export default function AdminNotificationsScreen() {
       );
     } catch (reason) {
       await refreshEnabled();
+      setPermission(getPushPermission());
       setError(getErrorMessage(reason));
     } finally {
       setSaving(false);
@@ -149,6 +155,34 @@ export default function AdminNotificationsScreen() {
             style={styles.testButton}
           />
 
+          {permission !== 'granted' ? (
+            <Card style={styles.helpCard}>
+              <Text style={styles.helpTitle}>
+                {permission === 'denied'
+                  ? 'Notificações bloqueadas neste navegador'
+                  : 'Como liberar a permissão'}
+              </Text>
+              <Text style={styles.note}>
+                {permission === 'denied'
+                  ? 'O navegador não vai perguntar de novo enquanto estiver bloqueado. Libere manualmente:'
+                  : 'Quando o navegador perguntar, escolha “Permitir”. Se a chave não ativar:'}
+              </Text>
+              <Text style={styles.note}>
+                • Android (Chrome): toque no cadeado ao lado do endereço → Permissões → Notificações
+                → Permitir.
+                {'\n'}• Sem o cadeado: ⋮ → Configurações → Configurações do site → Notificações.
+                {'\n'}• App instalado no Android: segure o ícone → Informações do app → Notificações.
+                {'\n'}• iPhone/iPad: Ajustes → Notificações → Studio Helen Santos → Permitir (app na
+                tela de início, iOS 16.4+).
+                {'\n'}• Abra o endereço direto no navegador; links do WhatsApp/Instagram bloqueiam
+                as notificações.
+              </Text>
+              <Text style={styles.warning}>
+                Depois de liberar, recarregue a página e ligue “Avisar novos agendamentos” de novo.
+              </Text>
+            </Card>
+          ) : null}
+
           <Card style={styles.card}>
             <Text style={styles.cardTitle}>Como funciona</Text>
             <Text style={styles.note}>
@@ -175,6 +209,16 @@ const styles = StyleSheet.create({
   },
   testButton: {
     marginBottom: spacing.lg,
+  },
+  helpCard: {
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+    backgroundColor: colors.primaryLight,
+  },
+  helpTitle: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.primaryDark,
   },
   status: {
     flexDirection: 'row',
