@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Chip';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { Screen } from '@/components/ui/Screen';
@@ -13,13 +15,16 @@ import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import {
   getPromoRecipientCount,
+  listPromoAudience,
   listPromoCampaigns,
   sendPromoCampaign,
   sendPromoTest,
 } from '@/services/promo-push';
-import type { PromoCampaign } from '@/services/promo-push';
+import type { PromoAudienceMember, PromoCampaign } from '@/services/promo-push';
 import { formatSalonDateTime } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
+import { formatWhatsapp } from '@/utils/phone';
+import { getInitials } from '@/utils/text';
 import {
   PROMO_BODY_MAX,
   PROMO_TITLE_MAX,
@@ -48,6 +53,8 @@ export default function AdminPromotionsScreen() {
   const [body, setBody] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [recipients, setRecipients] = useState(0);
+  const [audience, setAudience] = useState<PromoAudienceMember[]>([]);
+  const [audienceFilter, setAudienceFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [campaigns, setCampaigns] = useState<PromoCampaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -60,12 +67,14 @@ export default function AdminPromotionsScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [count, history] = await Promise.all([
+      const [count, history, people] = await Promise.all([
         getPromoRecipientCount(),
         listPromoCampaigns(),
+        listPromoAudience(),
       ]);
       setRecipients(count);
       setCampaigns(history);
+      setAudience(people);
     } catch (reason) {
       setError(getErrorMessage(reason));
     } finally {
@@ -177,6 +186,16 @@ export default function AdminPromotionsScreen() {
     }
   }
 
+  const activeAudienceCount = audience.filter((member) => member.pushActive).length;
+  const inactiveAudienceCount = audience.length - activeAudienceCount;
+  const visibleAudience = audience.filter((member) =>
+    audienceFilter === 'all'
+      ? true
+      : audienceFilter === 'active'
+        ? member.pushActive
+        : !member.pushActive,
+  );
+
   return (
     <Screen scroll>
       <AdminHeader
@@ -203,7 +222,7 @@ export default function AdminPromotionsScreen() {
             <Text style={styles.audienceTitle}>
               {loading
                 ? 'Contando destinatárias...'
-                : `${recipients} cliente(s) com notificações ativas`}
+                : `${recipients} ${recipients === 1 ? 'cliente' : 'clientes'} com notificações ativas`}
             </Text>
             <Text style={styles.note}>
               A promoção chega apenas a quem ativou as notificações no aparelho. No
@@ -211,6 +230,76 @@ export default function AdminPromotionsScreen() {
             </Text>
           </View>
         </View>
+
+        <View style={styles.audienceDivider} />
+
+        <View style={styles.audienceListHeader}>
+          <Text style={styles.cardTitle}>Clientes</Text>
+          <Text style={styles.audienceSummary}>
+            {activeAudienceCount} {activeAudienceCount === 1 ? 'ativa' : 'ativas'} ·{' '}
+            {inactiveAudienceCount} sem notificações
+          </Text>
+        </View>
+
+        {!loading && audience.length === 0 ? (
+          <Text style={styles.note}>Nenhuma cliente cadastrada.</Text>
+        ) : null}
+
+        {audience.length > 0 ? (
+          <>
+            <View style={styles.filterRow}>
+              <Chip
+                label={`Todas (${audience.length})`}
+                selected={audienceFilter === 'all'}
+                onPress={() => setAudienceFilter('all')}
+              />
+              <Chip
+                label={`Ativas (${activeAudienceCount})`}
+                selected={audienceFilter === 'active'}
+                onPress={() => setAudienceFilter('active')}
+              />
+              <Chip
+                label={`Inativas (${inactiveAudienceCount})`}
+                selected={audienceFilter === 'inactive'}
+                onPress={() => setAudienceFilter('inactive')}
+              />
+            </View>
+
+            <View style={styles.audienceList}>
+              {visibleAudience.map((member, index) => (
+                <View
+                  key={member.id}
+                  style={[
+                    styles.audienceItem,
+                    index > 0 && styles.audienceItemDivider,
+                  ]}
+                >
+                  <View style={styles.audienceAvatar}>
+                    <Text style={styles.audienceAvatarText}>
+                      {getInitials(member.name)}
+                    </Text>
+                  </View>
+                  <View style={styles.audienceMember}>
+                    <Text style={styles.audienceName} numberOfLines={1}>
+                      {member.name}
+                    </Text>
+                    <Text style={styles.audienceContact}>
+                      {member.whatsapp ? formatWhatsapp(member.whatsapp) : 'Sem WhatsApp'}
+                    </Text>
+                  </View>
+                  <Badge
+                    label={member.pushActive ? 'Ativas' : 'Inativas'}
+                    tone={member.pushActive ? 'success' : 'muted'}
+                  />
+                </View>
+              ))}
+            </View>
+
+            {visibleAudience.length === 0 ? (
+              <Text style={styles.note}>Nenhuma cliente neste filtro.</Text>
+            ) : null}
+          </>
+        ) : null}
       </Card>
 
       <Card style={styles.card}>
@@ -269,7 +358,7 @@ export default function AdminPromotionsScreen() {
       <Button
         title={
           recipients > 0
-            ? `Enviar para ${recipients} cliente(s)`
+            ? `Enviar para ${recipients} ${recipients === 1 ? 'cliente' : 'clientes'}`
             : 'Nenhuma cliente com notificações ativas'
         }
         loading={sending}
@@ -327,7 +416,7 @@ export default function AdminPromotionsScreen() {
       <ConfirmDialog
         visible={confirmOpen}
         title="Enviar promoção"
-        message={`A notificação será enviada para ${recipients} cliente(s) com notificações ativas. Deseja continuar?`}
+        message={`A notificação será enviada para ${recipients} ${recipients === 1 ? 'cliente' : 'clientes'} com notificações ativas. Deseja continuar?`}
         confirmLabel="Enviar agora"
         loading={sending}
         onConfirm={() => void handleSend()}
@@ -368,6 +457,66 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
     fontWeight: '700',
     color: colors.text,
+  },
+  audienceDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  audienceListHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  audienceSummary: {
+    flexShrink: 1,
+    textAlign: 'right',
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  audienceList: {
+    gap: 0,
+  },
+  audienceItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  audienceItemDivider: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  audienceAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+  },
+  audienceAvatarText: {
+    fontSize: fontSize.xs,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  audienceMember: {
+    flex: 1,
+    gap: 2,
+  },
+  audienceName: {
+    fontSize: fontSize.sm,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  audienceContact: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
   note: {
     fontSize: fontSize.xs,

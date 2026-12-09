@@ -83,6 +83,8 @@ A rota é `/admin/promotions` e fica dentro do `AuthGate` de
 A tela mostra:
 
 - quantas clientes têm notificações ativas;
+- a lista de todas as clientes, com filtros **Todas / Ativas / Inativas** e o
+  status de notificação de cada uma;
 - título e mensagem com prévia da notificação;
 - **Enviar teste para este aparelho** (vai só para os aparelhos do próprio
   usuário logado);

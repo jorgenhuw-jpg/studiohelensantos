@@ -25,6 +25,52 @@ export async function getPromoRecipientCount(): Promise<number> {
   return Number(data ?? 0);
 }
 
+export interface PromoAudienceMember {
+  id: string;
+  name: string;
+  whatsapp: string | null;
+  pushActive: boolean;
+  pushUpdatedAt: string | null;
+}
+
+/**
+ * Lista todas as clientes e informa quais têm Web Push ativo.
+ * A RLS de `push_subscriptions` só permite que a administração veja as linhas;
+ * aqui selecionamos apenas `user_id`/`updated_at`, sem expor endpoints ou chaves.
+ */
+export async function listPromoAudience(): Promise<PromoAudienceMember[]> {
+  const supabase = getSupabase();
+
+  const [{ data: clients, error: clientsError }, { data: subscriptions, error: subscriptionsError }] =
+    await Promise.all([
+      supabase
+        .from('users')
+        .select('id, name, whatsapp')
+        .eq('role', 'client')
+        .order('name'),
+      supabase.from('push_subscriptions').select('user_id, updated_at'),
+    ]);
+
+  if (clientsError) throw clientsError;
+  if (subscriptionsError) throw subscriptionsError;
+
+  const latestByUser = new Map<string, string>();
+  for (const subscription of subscriptions ?? []) {
+    const current = latestByUser.get(subscription.user_id);
+    if (!current || subscription.updated_at > current) {
+      latestByUser.set(subscription.user_id, subscription.updated_at);
+    }
+  }
+
+  return (clients ?? []).map((client) => ({
+    id: client.id,
+    name: client.name,
+    whatsapp: client.whatsapp ?? null,
+    pushActive: latestByUser.has(client.id),
+    pushUpdatedAt: latestByUser.get(client.id) ?? null,
+  }));
+}
+
 export async function listPromoCampaigns(limit = 20): Promise<PromoCampaign[]> {
   const { data, error } = await getSupabase()
     .from('promo_campaigns')
