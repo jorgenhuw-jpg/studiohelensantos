@@ -14,7 +14,7 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth-context';
 import { getMyAppointments, getClientServices } from '@/services/client';
-import { getMyPushSubscriptions } from '@/services/push';
+import { ensurePushSubscription } from '@/services/push';
 import { getReturnSuggestions } from '@/utils/return-cycle';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { formatSalonDateTime } from '@/utils/date';
@@ -69,12 +69,12 @@ export default function ClientHomeScreen() {
     }
 
     try {
-      const [dismissed, count] = await Promise.all([
+      const [dismissed, active] = await Promise.all([
         AsyncStorage.getItem(PROMO_INVITE_KEY),
-        getMyPushSubscriptions(),
+        ensurePushSubscription().catch(() => false),
       ]);
       setInviteDismissed(dismissed === '1');
-      setPushActive(count > 0);
+      setPushActive(active);
       setPushReady(true);
     } catch {
       setPushReady(false);

@@ -139,7 +139,19 @@ Deno.serve(async (req) => {
             removed += 1;
           } else {
             failed += 1;
-            lastError = (err as Error)?.message ?? `HTTP ${statusCode ?? '?'}`;
+            // Registra status e motivo devolvidos pelo provedor para facilitar o
+            // diagnóstico (ex.: 403 VapidPkHashMismatch) sem expor o endpoint.
+            const rawBody = (err as { body?: unknown })?.body;
+            const bodyText = typeof rawBody === 'string' ? rawBody.trim() : '';
+            const message = (err as Error)?.message ?? '';
+            const detail = [
+              statusCode ? `HTTP ${statusCode}` : '',
+              message,
+              bodyText ? bodyText.slice(0, 200) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            lastError = (detail || `HTTP ${statusCode ?? '?'}`).slice(0, 500);
             console.error('push send failed', statusCode, lastError);
           }
         }

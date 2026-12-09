@@ -121,6 +121,9 @@ O Web Push depende do opt-in da cliente. Para aumentar a base:
 - **iPhone/iPad:** é necessário instalar o PWA na tela de início (iOS 16.4+).
 - A permissão pode ser revogada a qualquer momento nas configurações do
   navegador; nesse caso a inscrição deixa de receber.
+- Ao abrir o app, a inscrição é conferida: se a chave VAPID mudou (rotação), a
+  inscrição antiga é removida do navegador e do banco e uma nova é criada
+  automaticamente, desde que a permissão continue concedida.
 
 ## Modelo de dados
 
@@ -148,6 +151,7 @@ O Web Push depende do opt-in da cliente. Para aumentar a base:
 | `429` "Limite diário atingido" | 5 envios já feitos hoje (UTC). |
 | "Nenhuma cliente com notificações ativas" | Nenhuma cliente ativou o Web Push; incentive o convite no app. |
 | `sent` menor que `recipients` | Alguns aparelhos falharam; veja `last_error` no histórico. |
+| `last_error` com `HTTP 403` | Inscrição antiga após troca da chave VAPID. Peça para a cliente reabrir o app (a renovação é automática) ou desativar/reativar as notificações no perfil. |
 | Notificação não abre a página | O service worker (`sw.js`) precisa estar registrado e atualizado. |
 | iPhone não recebe | PWA não instalado na tela de início ou iOS anterior ao 16.4. |
 | Tela sem histórico | Migração 23 não aplicada ou RLS bloqueando a leitura fora da administração. |

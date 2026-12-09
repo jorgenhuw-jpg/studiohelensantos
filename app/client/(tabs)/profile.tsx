@@ -8,9 +8,13 @@ import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth-context';
 import { formatCpf } from '@/utils/cpf';
 import { isoToBirthDateInput } from '@/utils/date';
+import { getErrorMessage } from '@/utils/errors';
 import { formatWhatsapp } from '@/utils/phone';
-import { isPushSupported, requestPushPermission } from '@/utils/push';
-import { registerServiceWorker, subscribeToPush, savePushSubscription, removePushSubscription, getMyPushSubscriptions } from '@/services/push';
+import { getPushPermission, isPushSupported } from '@/utils/push';
+import {
+  ensurePushSubscription,
+  removePushSubscription,
+} from '@/services/push';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
@@ -20,17 +24,23 @@ export default function ClientProfileScreen() {
 
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
+  const [pushError, setPushError] = useState<string | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     if (!isPushSupported()) return;
 
-    void getMyPushSubscriptions().then((count) => setPushEnabled(count > 0));
+    void (async () => {
+      // Renova silenciosamente a inscrição se a chave VAPID mudou.
+      const ready = await ensurePushSubscription().catch(() => false);
+      setPushEnabled(ready);
+    })();
   }, []);
 
   async function handleTogglePush(value: boolean) {
     if (pushLoading) return;
     setPushLoading(true);
+    setPushError(null);
 
     try {
       if (!value) {
@@ -44,29 +54,22 @@ export default function ClientProfileScreen() {
         return;
       }
 
-      const permission = await requestPushPermission();
-      if (permission !== 'granted') {
-        setPushEnabled(false);
-        return;
+      const ready = await ensurePushSubscription({ requestPermission: true });
+      setPushEnabled(ready);
+
+      if (!ready) {
+        const permission = getPushPermission();
+        setPushError(
+          permission === 'denied'
+            ? 'As notificações estão bloqueadas neste navegador. Libere no cadeado ao lado do endereço → Permissões → Notificações → Permitir e recarregue a página.'
+            : permission === 'granted'
+              ? 'Não foi possível ativar as notificações. Tente novamente.'
+              : 'A permissão de notificação não foi concedida. Toque em “Permitir” quando o navegador perguntar.',
+        );
       }
-
-      const registration = await registerServiceWorker();
-      if (!registration) {
-        setPushEnabled(false);
-        return;
-      }
-
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: (await import('@/utils/push')).urlBase64ToUint8Array(
-          (await import('@/utils/push')).getVapidPublicKey(),
-        ) as unknown as BufferSource,
-      });
-
-      await savePushSubscription(subscription.toJSON());
-      setPushEnabled(true);
-    } catch {
+    } catch (reason) {
       setPushEnabled(false);
+      setPushError(getErrorMessage(reason));
     } finally {
       setPushLoading(false);
     }
@@ -144,6 +147,7 @@ export default function ClientProfileScreen() {
           <Text style={styles.pushHint}>
             Receba lembretes dos seus agendamentos neste navegador.
           </Text>
+          {pushError ? <Text style={styles.pushError}>{pushError}</Text> : null}
         </View>
       ) : null}
 
@@ -236,6 +240,12 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     color: colors.textMuted,
     lineHeight: 16,
+  },
+  pushError: {
+    fontSize: fontSize.xs,
+    color: colors.danger,
+    lineHeight: 16,
+    paddingBottom: spacing.md,
   },
   toggle: {
     paddingHorizontal: spacing.md,

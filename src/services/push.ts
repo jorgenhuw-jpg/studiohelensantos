@@ -1,5 +1,12 @@
 import { getSupabase } from '@/lib/supabase';
-import { getVapidPublicKey, urlBase64ToUint8Array } from '@/utils/push';
+import {
+  getPushPermission,
+  getVapidPublicKey,
+  isPushSupported,
+  requestPushPermission,
+  urlBase64ToUint8Array,
+  usesCurrentVapidKey,
+} from '@/utils/push';
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
@@ -59,4 +66,72 @@ export async function getMyPushSubscriptions(): Promise<number> {
     .eq('user_id', user.id);
 
   return count ?? 0;
+}
+
+/** Confere se este aparelho já está salvo no banco para o usuário atual. */
+export async function hasPushSubscription(endpoint: string): Promise<boolean> {
+  const user = (await getSupabase().auth.getUser()).data.user;
+  if (!user) return false;
+
+  const { count } = await getSupabase()
+    .from('push_subscriptions')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .eq('endpoint', endpoint);
+
+  return (count ?? 0) > 0;
+}
+
+export interface EnsurePushOptions {
+  /** Pede permissão ao usuário quando ela ainda não foi decidida. */
+  requestPermission?: boolean;
+}
+
+/**
+ * Garante que este aparelho tenha uma inscrição de push válida e salva no
+ * banco. Renova automaticamente a inscrição quando a chave VAPID mudou
+ * (rotação), evitando envios com 403.
+ *
+ * Retorna `true` quando há permissão concedida e a inscrição está salva.
+ */
+export async function ensurePushSubscription(
+  options: EnsurePushOptions = {},
+): Promise<boolean> {
+  if (!isPushSupported()) return false;
+
+  const publicKey = getVapidPublicKey();
+  if (!publicKey) return false;
+
+  let permission = getPushPermission();
+  if (permission === 'default' && options.requestPermission) {
+    permission = await requestPushPermission();
+  }
+  if (permission !== 'granted') return false;
+
+  const registration = await registerServiceWorker();
+  if (!registration) return false;
+
+  let subscription = await registration.pushManager.getSubscription();
+
+  if (subscription && !usesCurrentVapidKey(subscription)) {
+    // A chave VAPID mudou (rotação). Descarta a inscrição antiga (local e no
+    // banco) para o envio não falhar com 403; a nova é criada logo abaixo.
+    await removePushSubscription(subscription.endpoint);
+    await subscription.unsubscribe();
+    subscription = null;
+  }
+
+  if (subscription && (await hasPushSubscription(subscription.endpoint))) {
+    return true;
+  }
+
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
+    });
+  }
+
+  await savePushSubscription(subscription.toJSON());
+  return hasPushSubscription(subscription.endpoint);
 }

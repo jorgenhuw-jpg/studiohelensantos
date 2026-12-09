@@ -35,6 +35,26 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export type PushPermission = 'granted' | 'denied' | 'default' | 'unsupported';
 
+/** Confere se a inscrição existente usa a chave VAPID atual do ambiente. */
+export function usesCurrentVapidKey(subscription: PushSubscription): boolean {
+  const publicKey = getVapidPublicKey();
+  if (!publicKey) return false;
+
+  const serverKey = subscription.options?.applicationServerKey;
+  if (!serverKey) return false;
+
+  const expected = urlBase64ToUint8Array(publicKey);
+  const actual = new Uint8Array(serverKey);
+
+  if (actual.length !== expected.length) return false;
+
+  for (let i = 0; i < actual.length; i += 1) {
+    if (actual[i] !== expected[i]) return false;
+  }
+
+  return true;
+}
+
 export function getPushPermission(): PushPermission {
   if (!isPushSupported()) return 'unsupported';
   return Notification.permission as PushPermission;
