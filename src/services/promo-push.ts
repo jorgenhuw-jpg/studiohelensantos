@@ -93,15 +93,33 @@ async function callPromoFunction(payload: {
   if (error) throw error;
   if (!data.session) throw new Error('Sua sessão expirou. Entre novamente.');
 
-  const response = await fetch(`${env.supabaseUrl}/functions/v1/send-promo-push`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      apikey: env.supabaseAnonKey,
-      Authorization: `Bearer ${data.session.access_token}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  const request = (accessToken: string) =>
+    fetch(`${env.supabaseUrl}/functions/v1/send-promo-push`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: env.supabaseAnonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+  let response = await request(data.session.access_token);
+
+  if (response.status === 401) {
+    // A sessão pode ter sido encerrada em outro aparelho (logout global).
+    // Tenta renovar uma vez; se o refresh token também foi revogado, limpa a
+    // sessão local para o app voltar à tela de login.
+    const { data: refreshed } = await supabase.auth.refreshSession();
+    if (refreshed.session) {
+      response = await request(refreshed.session.access_token);
+    }
+  }
+
+  if (response.status === 401) {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    throw new Error('Sua sessão expirou. Entre novamente.');
+  }
 
   const result = (await response.json().catch(() => ({}))) as PromoSendResult & {
     error?: string;

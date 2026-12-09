@@ -110,7 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await getSupabase().auth.signOut();
+    // Encerra apenas a sessão deste aparelho. O padrão do Supabase revoga todas
+    // as sessões do usuário, o que fazia o logout em um aparelho derrubar os
+    // outros (foi a causa dos 401 com token ainda válido).
+    await getSupabase().auth.signOut({ scope: 'local' });
     setSession(null);
     setProfile(null);
   }, []);
