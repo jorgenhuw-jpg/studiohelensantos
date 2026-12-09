@@ -19,6 +19,7 @@ type ToolHref =
   | '/admin/manager/tests'
   | '/admin/manager/diagnostics'
   | '/admin/notifications'
+  | '/admin/promotions'
   | '/admin/manager/audit';
 
 const TOOLS: {
@@ -56,6 +57,12 @@ const TOOLS: {
     title: 'Notificações',
     description: 'Ativar o aviso de novos agendamentos neste aparelho.',
     href: '/admin/notifications',
+  },
+  {
+    icon: 'megaphone-outline',
+    title: 'Promoções',
+    description: 'Enviar uma notificação promocional às clientes com push ativo.',
+    href: '/admin/promotions',
   },
   {
     icon: 'receipt-outline',

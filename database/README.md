@@ -31,6 +31,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 | 20 | `20_fix_audit_row_change.sql` | Hotfix de `audit_row_change()` (coluna `key` inexistente no `jsonb_object_keys`) |
 | 21 | `21_admin_push.sql` | Fila `admin_notifications`, trigger de novo agendamento, RPC de claim e cron de 5 min para o Web Push da administração |
 | 22 | `22_push_subscription_transfer.sql` | RPC `save_push_subscription`: grava/transfere a inscrição de push do navegador para a conta autenticada (resolve troca de conta no mesmo aparelho) |
+| 23 | `23_promo_push.sql` | Histórico de promoções (`promo_campaigns`), RLS de leitura só para a administração e RPC `count_promo_recipients` (clientes com push ativo) |
 
 > **Importante:** o script 18 exige substituir `<CRON_SECRET>` e `<PROJECT_REF>`.
 > Ele também rotaciona o segredo do cron no Vault; configure o mesmo valor como
@@ -48,7 +49,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 1. Crie um projeto em <https://supabase.com/dashboard>.
 2. Rode os scripts 1 a 13, o 15, o 16, o 17 e o 18 na ordem acima. O script 14 é
    opcional e destrutivo; em bancos já migrados, execute apenas os scripts 15, 16,
-   17, 18, 19, 20, 21 e 22 uma vez (preenchendo os placeholders do 18 e do 21).
+   17, 18, 19, 20, 21, 22 e 23 uma vez (preenchendo os placeholders do 18 e do 21).
 3. Crie a conta da administradora em **Authentication > Users > Add user**
    (e-mail + senha) ou faça o primeiro login social dela pelo app.
 4. Promova a conta para admin (o trigger cria o perfil como `client`):
@@ -150,6 +151,7 @@ Em **Supabase > SQL Editor > New query**, execute um arquivo por vez, nesta orde
 Para recomeçar do zero em um projeto de teste:
 
 ```sql
+drop table if exists public.promo_campaigns cascade;
 drop table if exists public.admin_notifications cascade;
 drop table if exists public.push_subscriptions cascade;
 drop table if exists public.loyalty_redemptions cascade;
@@ -175,6 +177,7 @@ drop function if exists public.waive_client_fine(uuid) cascade;
 drop function if exists public.claim_admin_notifications(integer, uuid) cascade;
 drop function if exists public.enqueue_admin_notification() cascade;
 drop function if exists public.save_push_subscription(text, text, text, text) cascade;
+drop function if exists public.count_promo_recipients() cascade;
 
 drop type if exists public.appointment_status;
 drop type if exists public.user_role;

@@ -379,6 +379,23 @@ export default function AdminSettingsScreen() {
           </View>
           <Ionicons name="chevron-forward-outline" size={20} color={colors.textMuted} />
         </Pressable>
+        <Pressable
+          style={styles.linkRow}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir promoções"
+          onPress={() => router.push('/admin/promotions' as never)}
+        >
+          <View style={styles.linkIcon}>
+            <Ionicons name="megaphone-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.linkText}>
+            <Text style={styles.linkTitle}>Promoções</Text>
+            <Text style={styles.linkDescription}>
+              Enviar ofertas às clientes com notificações ativas.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward-outline" size={20} color={colors.textMuted} />
+        </Pressable>
       </Card>
 
       <Button

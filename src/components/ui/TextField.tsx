@@ -32,6 +32,7 @@ export function TextField({
   containerStyle,
   required = false,
   secureTextEntry,
+  multiline,
   onFocus,
   onBlur,
   editable = true,
@@ -62,6 +63,7 @@ export function TextField({
       <View
         style={[
           styles.field,
+          multiline && styles.fieldMultiline,
           focused && styles.fieldFocused,
           hasError && styles.fieldError,
           !editable && styles.fieldDisabled,
@@ -79,9 +81,10 @@ export function TextField({
           ref={inputRef}
           {...inputProps}
           editable={editable}
+          multiline={multiline}
           secureTextEntry={isSecure && !revealed}
           placeholderTextColor={colors.textMuted}
-          style={styles.input}
+          style={[styles.input, multiline && styles.inputMultiline]}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);
@@ -145,6 +148,10 @@ const styles = StyleSheet.create({
   fieldFocused: {
     borderColor: colors.primary,
   },
+  fieldMultiline: {
+    alignItems: 'flex-start',
+    paddingVertical: spacing.sm,
+  },
   fieldError: {
     borderColor: colors.danger,
   },
@@ -159,6 +166,11 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     writingDirection: 'ltr',
     textAlignVertical: 'center',
+  },
+  inputMultiline: {
+    minHeight: 96,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'top',
   },
   hint: {
     fontSize: fontSize.xs,

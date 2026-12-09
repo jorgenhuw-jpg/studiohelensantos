@@ -534,6 +534,62 @@ export interface Database {
           },
         ];
       };
+      promo_campaigns: {
+        Row: {
+          id: string;
+          created_by: string;
+          title: string;
+          body: string;
+          url: string;
+          recipients: number;
+          sent: number;
+          failed: number;
+          removed: number;
+          status: 'sending' | 'sent' | 'partial' | 'failed';
+          last_error: string | null;
+          created_at: string;
+          completed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          created_by: string;
+          title: string;
+          body: string;
+          url?: string;
+          recipients?: number;
+          sent?: number;
+          failed?: number;
+          removed?: number;
+          status?: 'sending' | 'sent' | 'partial' | 'failed';
+          last_error?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          created_by?: string;
+          title?: string;
+          body?: string;
+          url?: string;
+          recipients?: number;
+          sent?: number;
+          failed?: number;
+          removed?: number;
+          status?: 'sending' | 'sent' | 'partial' | 'failed';
+          last_error?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'promo_campaigns_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       loyalty_redemptions: {
         Row: {
           id: string;
@@ -687,6 +743,11 @@ export interface Database {
         };
         Returns: string;
       };
+      /** Contagem de clientes com push ativo — database/23_promo_push.sql */
+      count_promo_recipients: {
+        Args: never;
+        Returns: number;
+      };
       set_user_role: {
         Args: { p_user_id: string; p_role: Database['public']['Enums']['user_role'] };
         Returns: undefined;
@@ -811,6 +872,7 @@ export type AdminAuditLog = Tables['admin_audit_log']['Row'];
 
 export type PushSubscription = Tables['push_subscriptions']['Row'];
 export type PushSubscriptionInsert = Tables['push_subscriptions']['Insert'];
+export type PromoCampaign = Tables['promo_campaigns']['Row'];
 
 /* ---------- Categorias (tabela configurável service_categories) ---------- */
 

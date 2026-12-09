@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -13,12 +14,16 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/store/auth-context';
 import { getMyAppointments, getClientServices } from '@/services/client';
+import { getMyPushSubscriptions } from '@/services/push';
 import { getReturnSuggestions } from '@/utils/return-cycle';
 import { formatCurrencyBRL } from '@/utils/currency';
 import { formatSalonDateTime } from '@/utils/date';
 import { getErrorMessage } from '@/utils/errors';
 import { getInitials } from '@/utils/text';
+import { isPushSupported } from '@/utils/push';
 import type { Appointment, Service } from '@/types/database';
+
+const PROMO_INVITE_KEY = 'promo-invite-dismissed';
 
 export default function ClientHomeScreen() {
   const router = useRouter();
@@ -30,6 +35,9 @@ export default function ClientHomeScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const [isStandalone, setIsStandalone] = useState(false);
+  const [pushReady, setPushReady] = useState(false);
+  const [pushActive, setPushActive] = useState(false);
+  const [inviteDismissed, setInviteDismissed] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,6 +61,36 @@ export default function ClientHomeScreen() {
       void load();
     }, [load]),
   );
+
+  const checkPromoInvite = useCallback(async () => {
+    if (Platform.OS !== 'web' || !isPushSupported()) {
+      setPushReady(false);
+      return;
+    }
+
+    try {
+      const [dismissed, count] = await Promise.all([
+        AsyncStorage.getItem(PROMO_INVITE_KEY),
+        getMyPushSubscriptions(),
+      ]);
+      setInviteDismissed(dismissed === '1');
+      setPushActive(count > 0);
+      setPushReady(true);
+    } catch {
+      setPushReady(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void checkPromoInvite();
+    }, [checkPromoInvite]),
+  );
+
+  async function dismissPromoInvite() {
+    setInviteDismissed(true);
+    await AsyncStorage.setItem(PROMO_INVITE_KEY, '1').catch(() => undefined);
+  }
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
@@ -156,6 +194,35 @@ export default function ClientHomeScreen() {
             variant="outline"
             onPress={() => router.push('/client/booking' as never)}
           />
+        </Card>
+      ) : null}
+
+      {pushReady && !inviteDismissed && !pushActive ? (
+        <Card style={styles.promoCard}>
+          <View style={styles.promoRow}>
+            <View style={styles.promoIcon}>
+              <Ionicons name="megaphone-outline" size={22} color={colors.accentDark} />
+            </View>
+            <View style={styles.promoText}>
+              <Text style={styles.promoTitle}>Receba promoções exclusivas</Text>
+              <Text style={styles.promoDescription}>
+                Ative as notificações para receber ofertas e novidades do Studio.
+              </Text>
+            </View>
+          </View>
+          <Button
+            title="Ativar notificações"
+            variant="secondary"
+            onPress={() => router.push('/client/profile' as never)}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dispensar convite de promoções"
+            onPress={() => void dismissPromoInvite()}
+            style={styles.promoDismiss}
+          >
+            <Text style={styles.promoDismissText}>Agora não</Text>
+          </Pressable>
         </Card>
       ) : null}
 
@@ -315,6 +382,49 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     lineHeight: 20,
     color: colors.text,
+  },
+  promoCard: {
+    gap: spacing.md,
+    marginBottom: spacing.lg,
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
+  },
+  promoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  promoIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  promoText: {
+    flex: 1,
+    gap: 2,
+  },
+  promoTitle: {
+    fontSize: fontSize.md,
+    fontWeight: '700',
+    color: colors.accentDark,
+  },
+  promoDescription: {
+    fontSize: fontSize.sm,
+    lineHeight: 18,
+    color: colors.text,
+  },
+  promoDismiss: {
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
+  promoDismissText: {
+    fontSize: fontSize.xs,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textDecorationLine: 'underline',
   },
   installCard: {
     gap: spacing.md,
