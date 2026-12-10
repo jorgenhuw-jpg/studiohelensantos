@@ -1,97 +1,393 @@
-# PROJETO: Aplicativo Multiplataforma & PWA (Android, iOS e Web Instalável) — Salão de Estética Feminina (Depilação & Design de Sobrancelhas)
+# Studio Helen Santos — Aplicativo multiplataforma e PWA
 
-Atue como um Arquiteto de Software e Desenvolvedor Full-Stack Sênior. Vamos construir um aplicativo completo para um salão de estética feminina especializado em **Depilação** e **Design de Sobrancelhas**, utilizando **React Native com Expo (com suporte total a Expo Web / PWA)** no frontend e **Supabase** (PostgreSQL, Auth e Storage) no backend.
+Aplicativo do salão de estética feminina **Studio Helen Santos** — depilação e
+design de sobrancelhas — construído com **Expo / React Native**, exportado
+também como **PWA instalável** e usando **Supabase** (PostgreSQL, Auth, Storage e
+Edge Functions).
 
-**Estratégia de Distribuição Gratuita (PWA + Mobile):**
-O projeto deve ser configurado para funcionar perfeitamente tanto para compilação mobile quanto como um **PWA (Progressive Web App)** responsivo hospedado gratuitamente (Vercel/Netlify). Isso permitirá que clientes em **Android e iOS (iPhone)** acessem via link e instalem o app direto na tela inicial do celular ("Adicionar à Tela de Início") com aparência e comportamento de aplicativo nativo (tela cheia, ícone próprio, manifest.json e service workers), sem depender de lojas oficiais ou arquivos APK.
-
-O sistema atende a três perfis: **Cliente (`client`)**, **Administradora/Dona do Salão (`admin`)** e **Admin Manager (`admin_manager`)**.
-
-> **Estado atual (28/11/2026):** aplicação em produção em `https://studiohelensantos.vercel.app`.
-> Inclui fidelidade configurável, PWA instalável em Android/iOS e **datas especiais**:
-> exceções por data específica que liberam ou fecham o atendimento com horários próprios
-> (`database/17_date_overrides.sql`). Login com Apple e autenticação biométrica não
-> estão habilitados nesta versão. O endurecimento de segurança (cron no Vault,
-> OAuth PKCE, fotos com URLs assinadas, auditoria ampliada e CSP) está descrito
-> em `docs/security.md` e no script `database/18_security_hardening.sql`.
+| Item | Valor |
+| --- | --- |
+| Produção | <https://studiohelensantos.vercel.app> |
+| Repositório | <https://github.com/jorgenhuw-jpg/studiohelensantos> |
+| README atualizado em | 10/12/2026 |
 
 ---
 
-## 1. BANCO DE DADOS, SEGURANÇA (RLS) E CARGA INICIAL (SEED)
+## 1. Estado atual
 
-Crie o esquema relacional completo no Supabase contemplando as seguintes tabelas e regras:
+O aplicativo está em produção com as etapas 1 a 7 concluídas e com os recursos de
+notificação, promoções e administração avançada já publicados.
 
-1. **`users`:**
-   - `id` (UUID, PK), `name` (text), `email` (text), `role` ('client' | 'admin' | 'admin_manager'), `whatsapp` (text), `cpf` (text, **único**), `birth_date` (date), `pending_fine_amount` (numeric, default 0), `created_at`.
-2. **`services`:**
-   - `id` (UUID, PK), `name` (text), `category` ('Depilação' | 'Sobrancelhas'), `description` (text), `price` (numeric), `duration_minutes` (integer, obrigatório), `return_cycle_days` (integer — dias para lembrete de recompra/retorno), `before_after_images` (array de URLs do Storage), `is_active` (boolean, default true).
-3. **`salon_settings`:**
-   - `id` (UUID, PK), `working_days` (json/array com horários), `cleaning_interval_minutes` (integer — intervalo entre clientes), `cancellation_free_hours` (integer — antecedência mínima em horas para cancelar sem custo), `no_show_fine_enabled` (boolean), `no_show_fine_amount` (numeric — valor da multa em R$).
-4. **`appointments`:**
-   - `id` (UUID, PK), `client_id` (FK -> users), `service_ids` (array de FKs), `services_subtotal` (numeric), `fine_included` (numeric), `total_price` (numeric), `start_time` (timestamp), `end_time` (timestamp), `status` ('scheduled' | 'confirmed' | 'completed' | 'canceled' | 'no_show'), `notes` (text).
-5. **`expenses` (Despesas e Compras do Salão):**
-   - `id` (UUID, PK), `admin_id` (FK -> users), `description` (text), `category` ('Insumos' | 'Aluguel' | 'Equipamentos' | 'Descartáveis' | 'Outros'), `amount` (numeric), `expense_date` (date), `payment_method` (text).
-6. **`blocked_slots`:** `id`, `start_time`, `end_time`, `reason`.
-7. **`anamnesis`:** `id`, `client_id` (FK -> users), `uses_acids` (boolean), `allergies` (text), `is_pregnant` (boolean), `skin_observations` (text).
-8. **`loyalty_cards`:** `id`, `client_id` (FK -> users), `points` (integer, default 0), `total_completed` (integer).
-9. **`date_overrides`:** `id`, `date` (date, único), `mode` ('open' | 'closed'), `open_time`, `close_time`, `break_start`, `break_end`, `reason`, `created_by` (FK -> users). Exceções por data específica, criadas no script `database/17_date_overrides.sql`.
+- [x] **Etapa 1** — estrutura Expo + PWA, banco de dados, RLS e seed
+- [x] **Etapa 2** — autenticação (Google para clientes, e-mail/senha para a
+      administração), completar cadastro e roteamento por perfil
+- [x] **Etapa 3** — motor de horários, cancelamento, multas e fidelidade
+- [x] **Etapa 4** — telas da administração (agenda, serviços/fotos,
+      configurações, categorias, clientes/anamnese, despesas)
+- [x] **Etapa 5** — telas da cliente (home, agendamento em 3 passos,
+      agendamentos, fidelidade e anamnese, perfil)
+- [x] **Etapa 6** — Web Push (inscrição, service worker, lembretes 24h/2h) e
+      despesas
+- [x] **Etapa 7** — dashboard financeiro, PWA e deploy na Vercel
+- [x] **Pós-etapas** — hierarquia `admin_manager`, níveis de fidelidade
+      editáveis, log de auditoria, datas especiais, diagnóstico de fotos,
+      aviso de novo agendamento, transferência de inscrição de push e
+      **promoções por Web Push**
+- [ ] Login com Apple, biometria e linha do tempo visual — **não habilitados**
+      nesta versão (em standby por decisão do projeto)
 
-### Carga Inicial Obrigatória (Seed de Serviços com Tempos Médios):
-Popule a tabela `services` com os seguintes dados padrão:
-- **Depilação:** Axilas (20 min), Pernas Completas (60 min), Meia perna (20 min), Coxas (30 min), Íntima completa (30 min), Linha alba (10 min).
-- **Sobrancelhas:** Design (20 min), Design + Henna (60 min), Aplicação de Henna (60 min), Depilação do Buço (10 min).
+### Últimas atualizações (09–10/12/2026)
 
----
-
-## 2. FLUXO DE AUTENTICAÇÃO E PERFIS
-
-- **Clientes (`role: client`):**
-  - Login Social com 1 Clique (**Google Sign-In**, compatível tanto com mobile quanto com navegador PWA).
-  - **Completar Cadastro (Primeiro Acesso):** Exigir obrigatoriamente: **Nome Completo**, **WhatsApp** (com máscara), **CPF** (com máscara, validação matemática e trava de unicidade no banco) e **Data de Nascimento**.
-- **Administradora (`role: admin`):**
-  - Login por **E-mail e Senha** no navegador. A autenticação biométrica não está habilitada nesta versão.
-- **Roteamento:** Direcionar automaticamente para `ClientTabs` ou `AdminTabs` com base no `role`.
-
----
-
-## 3. REGRAS DE NEGÓCIO E MÓDULOS
-
-### A. Módulo da Administradora (`AdminTabs`)
-1. **Gestão de Serviços, Tempos, Ciclo de Retorno e Fotos:** CRUD completo de serviços com preço, duração em minutos (atalhos de 10 a 60 min), dias de ciclo de retorno e galeria de fotos de *Antes e Depois*.
-2. **Configurações do Salão:** Dias/horários de funcionamento, intervalo de higienização, **prazo em horas para cancelamento gratuito**, bloco de **Política de Falta (No-Show)** (ativar/desativar multa e definir valor em R$) e **Datas especiais**: liberar ou fechar datas específicas com horários próprios, sem alterar a grade semanal.
-3. **Agenda Inteligente (com Status de Confirmação):** 
-   - Visualização dos atendimentos por data (a linha do tempo visual proporcional à minutagem está em standby nesta versão).
-   - **Indicador Visual de Confirmação:** Exibir claramente se a cliente já clicou em **"Confirmar Presença"** (badge verde *Confirmado*) ou se está pendente (*Aguardando Confirmação*).
-   - Ações no agendamento: **Concluído** (adiciona ponto no fidelidade e abate multa inclusa) ou **Não Compareceu** (gera multa automática se ativado). Inclui botão para **Remover/Perdoar a Multa** manualmente de uma cliente, agendamentos manuais e bloqueios.
-4. **Gestão de Compras e Despesas:** Tela para lançar, **editar/alterar** e **excluir** gastos do salão (Descrição, Categoria, Valor, Data, Forma de Pagamento) com filtro mensal.
-5. **Dashboard Financeiro e Lucratividade:** Filtros por **Hoje**, **Esta Semana** e **Este Mês** exibindo Faturamento Bruto, Total de Despesas e **Lucro Líquido Real** (`Faturamento - Despesas`), além de gráfico de gastos por categoria e total de atendimentos.
-6. **CRM e Anamnese:** Busca de clientes por nome/CPF, visualização de fichas de saúde, status de multas pendentes e atalho direto para WhatsApp.
-
-### B. Módulo da Cliente (`ClientTabs`)
-1. **Home:** Saudação, card do próximo agendamento, alerta de multa pendente, card inteligente de **Ciclo de Retorno** (*"Já está na hora de retocar suas sobrancelhas!"*), banner discreto ensinando a instalar o app na tela inicial (caso esteja acessando pelo navegador mobile) e botão "Agendar Horário".
-2. **Fluxo de Agendamento:** 
-   - **Passo 1:** Seleção múltipla de serviços com visualização das fotos de *Antes e Depois* e barra inferior somando tempo e valor total.
-   - **Passo 2:** Escolha de data e horário granular (intervalos de 10 min) sem *overbooking*.
-   - **Passo 3:** Resumo transparente exibindo subtotal, tempo total e eventual taxa de falta anterior discriminada (`pending_fine_amount`).
-3. **Meus Agendamentos (com Botão de Confirmação):** 
-   - Listagem dos próximos agendamentos contendo um botão explícito de **"Confirmar Presença"** (quando o status for `scheduled`). Ao clicar, o status muda para `confirmed` e atualiza a agenda da administradora em tempo real.
-   - Botões para **Remarcar** e **Cancelar** (validando dinamicamente se o horário atual respeita o limite de cancelamento gratuito configurado pelo salão).
-4. **Ficha de Anamnese e Cartão Fidelidade:** Preenchimento inicial e progresso visual dos pontos. Regras: 1 procedimento elegível = 1 ponto; 1 ponto = R$ 1,00; troca de 1 a 20 pontos (máximo 20); pontos não expiram; termos na versão 1.1; pacotes promocionais não geram desconto nem crédito de pontos.
-
-### C. Alertas Anti-Esquecimento (Web Push & Mobile Push)
-- Configurar notificações compatíveis com **Web Push (PWA)** e Mobile Push para disparar lembretes automáticos para a cliente **24 horas** e **2 horas** antes do atendimento (informando horário, serviços e prazo limite de cancelamento sem custo). Alertas imediatos para a admin em novos agendamentos, confirmações ou cancelamentos.
+- Envio real de **promoções por Web Push** para as clientes com notificações
+  ativas, com histórico e limites (`/admin/promotions`).
+- Lista de **todas as clientes** na tela de promoções, com filtros
+  **Todas / Ativas / Inativas** e o status de notificação de cada uma.
+- Renovação automática da inscrição de push quando a chave VAPID muda.
+- Tratamento de **sessão expirada (401)** no envio: renova a sessão uma vez e,
+  se necessário, limpa a sessão local e pede novo login.
+- **Sair da conta** agora encerra somente o aparelho atual; o logout em um
+  aparelho não derruba mais as sessões dos outros.
 
 ---
 
-## PLANO DE EXECUÇÃO EM 7 ETAPAS (SPRINTS)
+## 2. Stack
 
-Para garantir a qualidade do código, execute o projeto **estritamente em etapas sequenciais**:
-- **Etapa 1:** Estrutura de pastas (já configurada para Expo + Expo Web/PWA), esquema completo do Banco de Dados no Supabase (incluindo o status `confirmed`), regras de RLS e Script Seed dos serviços.
-- **Etapa 2:** Autenticação (Google + CPF/WhatsApp/Nascimento para clientes; E-mail/Senha para Admin) e Roteamento.
-- **Etapa 3:** Motor de cálculo de horários livres, validação de prazo de cancelamento gratuito e lógica de aplicação/isenção de multas.
-- **Etapa 4:** Telas do Módulo da Administradora (Serviços/Fotos, Configurações, Agenda Diária com visualização de confirmação e Isenção de Multa).
-- **Etapa 5:** Telas do Módulo da Cliente (Home com dica de instalação PWA, Agendamento com Galeria, Botão de **Confirmar Presença**, Remarcação/Cancelamento, Anamnese e Fidelidade).
-- **Etapa 6:** Notificações Push (Mobile + Web Push) + Módulo de Compras e Despesas (com criação, **edição** e exclusão).
-- **Etapa 7:** Dashboard Financeiro de Lucratividade (Diário/Semanal/Mensal), configuração final do `manifest.json` / Service Worker para instalação PWA e instruções de deploy gratuito (Vercel/Netlify).
+| Camada | Tecnologia |
+| --- | --- |
+| App | Expo SDK 58, React Native 0.88, React 19, expo-router (rotas por arquivo) |
+| Web/PWA | Expo Web (`web.output: "single"`), manifest e service worker próprios |
+| Linguagem | TypeScript estrito |
+| Backend | Supabase — PostgreSQL, Auth, Storage e Edge Functions (Deno) |
+| Push | Web Push com VAPID (`web-push` nas Edge Functions) |
+| Deploy | Vercel (frontend) e Supabase (banco + funções) |
+| Testes | `tsx --test` (testes de utilitários e regras de negócio) |
 
-**Nota:** este era o plano original de execução. As etapas 1 a 7 foram implementadas; a linha do tempo visual (Etapa B) permanece em standby. Para o estado atual de banco e deploy, consulte `database/README.md`, `SETUP.md` e `docs/deploy.md`.
+---
+
+## 3. Perfis e permissões
+
+| Papel | Acesso |
+| --- | --- |
+| `client` | App da cliente: agendamentos, fidelidade, anamnese e perfil |
+| `admin` | Painel administrativo completo, exceto ferramentas exclusivas do Manager |
+| `admin_manager` | Herda todo o acesso de `admin` + gestão de papéis, níveis de fidelidade, testes, diagnóstico de fotos e auditoria |
+
+A hierarquia é aplicada no banco (`is_admin()` / `is_manager()`) e nas rotas do
+app (`AuthGate` em `app/admin/_layout.tsx` e `app/client/_layout.tsx`).
+
+---
+
+## 4. Funcionalidades
+
+### 4.1 Cliente
+
+- **Home:** saudação, próximo agendamento, alerta de multa pendente, card de
+  ciclo de retorno, convite para ativar promoções e banner de instalação do PWA.
+- **Agendamento em 3 passos:** seleção múltipla de serviços com fotos de antes e
+  depois, data/horário em grade de 10 minutos sem overbooking e resumo com
+  subtotal, duração, multa anterior e total.
+- **Meus agendamentos:** confirmar presença, remarcar e cancelar respeitando o
+  prazo de cancelamento gratuito configurado pelo salão.
+- **Fidelidade e anamnese:** cartão de pontos, progresso e ficha de saúde
+  editável. Regras: 1 procedimento elegível = 1 ponto; 1 ponto = R$ 1,00;
+  troca de 1 a 20 pontos; pontos não expiram; termos na versão 1.1.
+- **Perfil:** dados cadastrais, ativação/desativação de notificações Web Push e
+  saída da conta (somente neste aparelho).
+- **Instalação do PWA:** página `/instalar` com instruções para Android e iOS.
+
+### 4.2 Administração (`admin`)
+
+- **Agenda diária:** navegação por dia, resumo do dia, confirmação de
+  presença, conclusão (credita fidelidade e abate multa incluída), falta
+  (gera multa quando ativada), cancelamento manual, agendamento manual,
+  bloqueios de horário e perdão de multa.
+- **Serviços:** CRUD com preço, duração (atalhos de 10 a 60 min), ciclo de
+  retorno, descrição, ativo/inativo, pacote promocional com vigência e galeria
+  de fotos antes/depois no bucket privado `service-images`.
+- **Categorias:** categorias configuráveis no banco para os serviços.
+- **Clientes (CRM):** busca por nome/CPF/WhatsApp, ficha de anamnese,
+  histórico, multas pendentes, atalho para WhatsApp e exclusão de cadastro.
+- **Despesas:** CRUD com filtro mensal e totalizador.
+- **Dashboard financeiro:** Hoje / Esta semana / Este mês, faturamento bruto,
+  despesas, lucro líquido, atendimentos e gráfico de gastos por categoria.
+- **Configurações:** dias/horários com pausa, intervalo de higienização, prazo
+  de cancelamento gratuito, política de falta, datas especiais e acesso às
+  notificações e promoções.
+
+### 4.3 Admin Manager (`admin_manager`)
+
+Tudo o que `admin` acessa, mais **Ferramentas do Manager** (`/admin/manager`):
+
+- **Usuários e acessos:** alteração de papéis (`client` / `admin` /
+  `admin_manager`).
+- **Níveis do ranking:** criação, edição e exclusão das faixas de fidelidade.
+- **Ferramentas de teste:** ajuste de pontos de fidelidade de uma cliente.
+- **Diagnóstico de fotos:** liga/desliga o diagnóstico controlado da vitrine.
+- **Notificações:** ativação do aviso de novos agendamentos nos aparelhos.
+- **Promoções:** acesso à tela de envio.
+- **Log de auditoria:** ações privilegiadas registradas no banco.
+
+### 4.4 Notificações e promoções (Web Push)
+
+Todo o envio é gratuito e usa **Web Push (VAPID)**; não há WhatsApp, Telegram
+ou e-mail.
+
+| Recurso | Origem | Público |
+| --- | --- | --- |
+| Lembrete 24h e 2h antes | Edge Function `send-reminders` (cron de 15 min) | Cliente do agendamento |
+| Novo agendamento | Edge Function `send-admin-push` (fila + cron de 5 min) | Aparelhos de `admin`/`admin_manager` |
+| Promoção | Edge Function `send-promo-push` (tela `/admin/promotions`) | Clientes com push ativo |
+
+**Promoções — regras atuais:**
+
+- Título de até **60** caracteres e mensagem de até **180**.
+- Link fixo em `/client/booking` (não é campo livre).
+- **1 envio a cada 2 minutos** e **5 envios por dia** por conta (dia UTC).
+- Tela mostra quantas clientes têm push ativo, a lista completa com filtros
+  **Todas / Ativas / Inativas** e o histórico com status e contadores.
+- Inscrições inválidas (`404`/`410`) são removidas automaticamente.
+- A inscrição é renovada automaticamente quando a chave VAPID muda, desde que a
+  permissão continue concedida.
+- **iPhone/iPad:** é necessário instalar o PWA na tela de início (iOS 16.4+).
+
+---
+
+## 5. Estrutura do projeto
+
+```text
+app/                              # rotas (expo-router)
+  _layout.tsx                     # AuthProvider + Stack
+  index.tsx                       # decide login / cadastro / client / admin
+  instalar.tsx                    # instruções de instalação do PWA
+  +html.tsx                       # documento web (manifest, ícones, SW)
+  +not-found.tsx
+  (auth)/
+    login.tsx                     # Google (cliente)
+    admin-login.tsx               # e-mail/senha + Turnstile (web)
+    complete-profile.tsx          # nome, WhatsApp, CPF e nascimento
+  auth/callback.tsx               # retorno do OAuth (PKCE)
+  client/
+    _layout.tsx                   # AuthGate role=client
+    booking.tsx                   # agendamento em 3 passos
+    loyalty-terms.tsx             # termos da fidelidade
+    (tabs)/                       # Início, Agendamentos, Fidelidade, Perfil
+  admin/
+    _layout.tsx                   # AuthGate admin/admin_manager
+    settings.tsx                  # configurações do salão
+    notifications.tsx             # aviso de novos agendamentos
+    promotions.tsx                # envio de promoções + lista de clientes
+    (tabs)/                       # Agenda, Serviços, Categorias, Despesas,
+                                  # Clientes, Dashboard
+    manager/                      # ferramentas exclusivas do admin_manager
+      index.tsx                   # hub de ferramentas
+      users.tsx                   # papéis e acessos
+      levels.tsx                  # níveis do ranking
+      tests.tsx                   # pontos de teste
+      diagnostics.tsx             # diagnóstico de fotos
+      notifications.tsx           # push da administração
+      audit.tsx                   # log de auditoria
+
+src/
+  components/
+    auth/                         # AuthGate, Turnstile, telas de perfil
+    admin/                        # modais e componentes do painel
+    booking/                      # componentes do fluxo de agendamento
+    brand/                        # identidade visual
+    push/                         # componentes de notificação
+    ui/                           # Button, TextField, Card, Screen, Badge, etc.
+  constants/                      # tema e regras de negócio
+  hooks/                          # useAuth
+  lib/                            # env e cliente Supabase (lazy)
+  services/                       # acesso ao Supabase (auth, agenda, fidelidade,
+                                  # admin, manager, push, promoções, etc.)
+  store/                          # auth-context (sessão, perfil e guards)
+  types/                          # tipos do banco e entidades
+  utils/                          # CPF, telefone, datas, moeda, validações,
+                                  # motor de horários, push e promoções
+
+database/                         # SQL versionado (01 a 23) + README próprio
+supabase/functions/               # Edge Functions (Deno)
+  send-reminders/                 # lembretes 24h/2h
+  send-admin-push/                # aviso de novo agendamento
+  send-promo-push/                # promoções
+tests/                            # testes automatizados (npm test)
+public/                           # manifest, service worker, ícones e QR
+docs/                             # autenticação, deploy, push, segurança
+assets/                           # ícones e splash
+img/                              # logos da marca
+```
+
+---
+
+## 6. Banco de dados
+
+O banco tem **16 tabelas** e é criado pelos scripts idempotentes de
+`database/` (detalhes em [`database/README.md`](./database/README.md)):
+
+- **Núcleo:** `users`, `services`, `salon_settings`, `appointments`, `expenses`,
+  `blocked_slots`, `anamnesis`, `loyalty_cards`
+- **Fidelidade e administração:** `loyalty_redemptions`, `loyalty_levels`,
+  `admin_audit_log`, `service_categories`
+- **Notificações:** `push_subscriptions`, `admin_notifications`,
+  `promo_campaigns`
+- **Agenda especial:** `date_overrides`
+
+Scripts principais:
+
+| Grupo | Scripts |
+| --- | --- |
+| Base | `01_schema.sql`, `02_rls.sql`, `03_seed.sql`, `04_storage.sql` |
+| Agenda | `05_scheduling.sql`, `17_date_overrides.sql` |
+| Push | `06_push.sql`, `07_push_cron.sql`, `21_admin_push.sql`, `22_push_subscription_transfer.sql`, `23_promo_push.sql` |
+| Fidelidade | `08_loyalty.sql`, `09_loyalty_discount.sql`, `10_admin_manager.sql`, `11_fix_refresh_loyalty_next_min.sql`, `12_loyalty_promotional_packages.sql` |
+| Catálogo | `13_service_categories.sql`, `15_promotional_package_validity.sql` |
+| Operação | `14_reset_operational_data.sql` (destrutivo/opcional), `16_delete_client.sql` |
+| Segurança | `18_security_hardening.sql`, `19_photo_diagnostics.sql`, `20_fix_audit_row_change.sql` |
+
+### Regras de negócio principais
+
+- **Agenda:** grade de 10 minutos, janela de 60 dias, pausa e intervalo de
+  higienização respeitados; `appointments_no_overlap` impede overbooking.
+- **Cancelamento:** gratuito até `cancellation_free_hours`; fora do prazo, a
+  cliente fala com o salão e a administração pode cancelar manualmente.
+- **Multa:** somente por falta (`no_show`), quando `no_show_fine_enabled`.
+  A conclusão credita 1 ponto e abate a multa incluída; a administração pode
+  perdoar a multa.
+- **Fidelidade:** 1 ponto por procedimento elegível, 1 ponto = R$ 1,00, troca
+  de 1 a 20 pontos, sem expiração, termos 1.1. Pacotes promocionais não geram
+  desconto nem pontos.
+- **Pacotes promocionais:** só aparecem quando ativos e dentro da vigência; o
+  cron diário desativa pacotes expirados, mas nunca reativa.
+- **Datas especiais:** exceções por data (`open`/`closed`) com horários
+  próprios, sem alterar a grade semanal.
+- **Fotos:** bucket privado, leitura por URLs assinadas de curta duração,
+  escrita somente da administração.
+- **Privacidade da agenda:** a cliente vê apenas os próprios agendamentos; a
+  RPC `get_busy_intervals` devolve somente horários ocupados.
+
+---
+
+## 7. Configuração local
+
+Pré-requisitos: **Node.js 22.x** e um projeto Supabase configurado.
+
+```bash
+npm install
+cp .env.example .env    # preencha as variáveis abaixo
+npm run web             # PWA em modo desenvolvimento
+npm start               # Expo + QR code (Android/iOS)
+```
+
+Variáveis públicas (embutidas no bundle):
+
+| Variável | Uso |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | chave anon/publishable do Supabase |
+| `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | chave **pública** VAPID do Web Push |
+| `EXPO_PUBLIC_TURNSTILE_SITE_KEY` | Site Key pública do Cloudflare Turnstile (opcional, usada no login da admin na web) |
+
+> Segredos (chave privada VAPID, `CRON_SECRET` e `service_role`) ficam **somente**
+> no Supabase. Nunca coloque esses valores no repositório, no `.env` versionado
+> ou em documentação.
+
+### Scripts
+
+| Comando | O que faz |
+| --- | --- |
+| `npm run web` | Expo Web (PWA em desenvolvimento) |
+| `npm start` | Servidor Expo + QR code |
+| `npm run typecheck` | TypeScript sem emitir arquivos |
+| `npm test` | Testes automatizados (`tsx --test`) |
+| `npm run web:export` | Build web de produção em `dist/` |
+
+---
+
+## 8. Edge Functions e secrets
+
+| Função | Disparo | Secrets |
+| --- | --- | --- |
+| `send-reminders` | Cron a cada 15 min | `VAPID_*`, `CRON_SECRET`, `SUPABASE_*` |
+| `send-admin-push` | Trigger + cron de 5 min | `VAPID_*`, `CRON_SECRET`, `SUPABASE_*` |
+| `send-promo-push` | Tela de promoções | `VAPID_*`, `SUPABASE_*` |
+
+- `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` são fornecidos pela plataforma.
+- `CRON_SECRET` é gravado no **Supabase Vault** (`shs_cron_secret`) e usado
+  pelos jobs do `pg_cron`.
+- As funções de cron são publicadas com `--no-verify-jwt` porque o segredo do
+  cron não é um JWT; cada função valida o próprio segredo antes de enviar.
+- `send-promo-push` valida o **JWT da sessão** e confere no banco se o papel é
+  `admin` ou `admin_manager`.
+
+Guias: [`docs/push-setup.md`](./docs/push-setup.md),
+[`docs/admin-push.md`](./docs/admin-push.md) e
+[`docs/promo-push.md`](./docs/promo-push.md).
+
+---
+
+## 9. Deploy
+
+- **Frontend/PWA:** Vercel, build `npm run web:export` e saída `dist/`.
+  Produção: <https://studiohelensantos.vercel.app>.
+- **Banco e funções:** Supabase (projeto `ixbvejwhqfwucvqtgldy`).
+- As variáveis `EXPO_PUBLIC_*` precisam existir na Vercel; após alterá-las, faça
+  um novo deploy.
+- O guia completo (variáveis, Redirect URLs do Supabase/Google e testes) está em
+  [`docs/deploy.md`](./docs/deploy.md).
+
+---
+
+## 10. Segurança
+
+- RLS em todas as tabelas, com helpers `is_admin()` e `is_manager()`.
+- OAuth com PKCE; o callback aceita apenas `code` e rejeita tokens na URL.
+- Cloudflare Turnstile no login administrativo da web.
+- Bucket de fotos privado, com URLs assinadas e limite de tamanho/tipo.
+- Auditoria de ações privilegiadas sem gravar valores sensíveis (CPF etc.).
+- Headers de segurança e CSP configurados em `vercel.json`.
+- Rate limits de agenda e de criação de agendamentos no banco.
+- Dependências revisadas com `npm audit` e `override` de `minimatch` para
+  evitar o downgrade quebrável sugerido pelo Expo.
+
+Detalhes e passos manuais: [`docs/security.md`](./docs/security.md).
+
+---
+
+## 11. Testes e validação
+
+Estado atual da suíte:
+
+- **91 testes** em `npm test`, cobrindo moeda, datas/fuso, máscaras, CPF,
+  configurações, serviços, fidelidade, agendamento, retorno, promoções e
+  validações.
+- `npm run typecheck` sem erros.
+- `npm run web:export` gerando o bundle de produção.
+
+---
+
+## 12. Documentação relacionada
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| [`SETUP.md`](./SETUP.md) | Como rodar, histórico das etapas e pendências |
+| [`database/README.md`](./database/README.md) | Ordem dos scripts SQL, modelagem e reset |
+| [`docs/auth-setup.md`](./docs/auth-setup.md) | Google, Redirect URLs e login da administração |
+| [`docs/deploy.md`](./docs/deploy.md) | Vercel, variáveis e Redirect URLs |
+| [`docs/push-setup.md`](./docs/push-setup.md) | VAPID, secrets e cron dos lembretes |
+| [`docs/admin-push.md`](./docs/admin-push.md) | Aviso de novo agendamento |
+| [`docs/promo-push.md`](./docs/promo-push.md) | Promoções por Web Push, limites e solução de problemas |
+| [`docs/security.md`](./docs/security.md) | Endurecimento de segurança e passos manuais |
+
+---
+
+## 13. Limitações e observações
+
+- **Notificações são Web Push:** funcionam no navegador/PWA instalado. No
+  iPhone/iPad é obrigatório instalar o app na tela de início (iOS 16.4+).
+- **Push exige opt-in:** a cliente só recebe após permitir as notificações; a
+  permissão pode ser revogada a qualquer momento no navegador.
+- **Login com Apple e biometria** não estão habilitados nesta versão.
+- **Linha do tempo visual proporcional à duração** permanece em standby; a
+  agenda diária e o restante do fluxo estão funcionais.
+- A sessão web usa `localStorage` (via AsyncStorage), conforme decisão de
+  arquitetura PWA documentada em `docs/security.md`.
