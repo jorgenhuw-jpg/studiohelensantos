@@ -85,14 +85,19 @@ não mude.
 - O limite real de login/cadastro fica no **Supabase Auth**. Configure rate
   limits no painel; o resfriamento no navegador é apenas auxiliar e pode ser
   burlado.
-- CAPTCHA: o widget do Cloudflare Turnstile aparece somente na web, em
-  `/admin-login`, e envia `captchaToken` em `signInAdminWithPassword`. A Site Key
-  pública fica em `EXPO_PUBLIC_TURNSTILE_SITE_KEY` (Vercel, tipo **Config**); a
-  Secret Key fica apenas em **Authentication → Protection** no Supabase.
+- CAPTCHA: o widget do Cloudflare Turnstile aparece na web em `/admin-login`
+  (login por senha e passkey) e em `/login` quando há uma chave de acesso
+  disponível. O token vai em `signInAdminWithPassword`, `signInAdminWithPasskey`
+  e `signInWithPasskey`. A Site Key pública fica em
+  `EXPO_PUBLIC_TURNSTILE_SITE_KEY` (Vercel, tipo **Config**); a Secret Key fica
+  apenas em **Authentication → Protection** no Supabase.
 - Ative **Enable CAPTCHA protection** no Supabase somente depois do deploy com o
-  widget. Sem o `captchaToken`, o login da administradora falha.
+  widget. Sem o `captchaToken`, o login por senha e a autenticação por passkey
+  falham (refresh de sessão e OAuth não são afetados).
 - Builds nativos não renderizam o widget: se o CAPTCHA for ligado no projeto, o
-  login administrativo nativo precisa de adaptação separada.
+  login administrativo nativo por e-mail/senha precisa de adaptação separada.
+  Nesse cenário, a biometria só funciona depois de uma sessão válida existente
+  ou de um primeiro login feito na web.
 - `get_busy_intervals` aceita no máximo 62 dias por consulta.
 - Uma cliente autenticada pode criar no máximo 10 agendamentos por hora;
   administradoras ficam de fora.
@@ -153,10 +158,14 @@ login social ainda funciona.
 
 ## 9. Dependências
 
-`npm audit --omit=dev` agora reporta **0 vulnerabilidades**. Foi adicionado um
-`override` fixando `minimatch@11.0.9`, evitando o downgrade quebrável do Expo que
-o `npm audit fix --force` sugeria. Typecheck, testes e export web passaram com
-essa versão.
+`npm audit` (incluindo dependências de build do Expo) aponta 6 ocorrências
+transitivas: `cross-spawn@7.0.6` (crítica), `minimatch@11.0.9`, `node-forge@1.4.3`
+e `terser@5.51.2` (moderada). Todas vêm de ferramentas de build/CLI do Expo
+(`@expo/cli`, `@expo/image-utils`, `metro-minify-terser`, `@expo/fingerprint`),
+não do código empacotado para o usuário final. O `override` de `minimatch`
+continua necessário para evitar o downgrade quebrável do Expo; avaliar
+`npm audit fix` em uma janela de manutenção antes de subir versões do Expo.
+Typecheck, testes e export web passaram com esse conjunto.
 
 ## 10. Fora do escopo desta rodada
 
@@ -164,5 +173,19 @@ essa versão.
   `HttpOnly + Secure + SameSite` exigiria SSR e mudaria a arquitetura PWA.
 - A proteção de deployment da Vercel permanece `vercel_authentication`;
   nenhum bypass foi recriado.
-- Login Apple, biometria e linha do tempo visual (Etapa B) continuam
-  desativados/em standby.
+- Login Apple e linha do tempo visual (Etapa B) continuam desativados/em
+  standby.
+
+## 11. Biometria e passkeys (11/12/2026)
+
+- **Biometria local (nativo):** `expo-local-authentication` + `expo-secure-store`
+  libera a sessão já persistida neste aparelho. A preferência é guardada por
+  usuário (`studiohelen.biometric-unlock.<uuid>`), não é uma credencial de
+  servidor e é oferecida apenas a `admin`/`admin_manager`.
+- **Passkeys (web):** usa a API de passkeys do Supabase Auth (WebAuthn) com
+  credenciais descobríveis. Exige HTTPS/localhost e configuração manual em
+  **Authentication → Passkeys** (RP ID e origens em `docs/auth-setup.md`).
+  O login administrativo por passkey valida o papel e encerra a sessão local se
+  a conta não for da administração.
+- Nenhum segredo novo é versionado; a configuração de RP/origens fica no painel
+  do Supabase.

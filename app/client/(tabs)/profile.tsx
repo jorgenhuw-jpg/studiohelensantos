@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 
+import { PasskeyManager } from '@/components/auth/PasskeyManager';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Screen } from '@/components/ui/Screen';
@@ -121,6 +122,8 @@ export default function ClientProfileScreen() {
           </View>
         ))}
       </View>
+
+      <PasskeyManager />
 
       {isPushSupported() ? (
         <View style={styles.card}>

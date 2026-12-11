@@ -156,10 +156,13 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
 
 **Login da administradora**
 - `/admin-login` com e-mail e senha (Supabase Auth).
-- Contas que não sejam `role = 'admin'` são desconectadas com mensagem clara.
+- Contas que não sejam `role = 'admin'` ou `admin_manager` são desconectadas com
+  mensagem clara.
 - Sessão persistida com renovação automática; encerra apenas pelo botão de sair.
-- Biometria **não** faz parte desta versão (recurso removido por decisão do
-  projeto) — o painel é acessado sempre por e-mail e senha.
+- **Biometria (nativo):** desbloqueio local opcional, uma vez ao abrir o app,
+  disponível em build real (EAS/dev build/APK).
+- **Passkeys (web):** login sem senha no PWA, após habilitar
+  **Authentication → Passkeys** no Supabase. Veja `docs/auth-setup.md`.
 
 **Roteamento por perfil**
 - `/` decide: `/login`, `/complete-profile`, `/client` ou `/admin`.

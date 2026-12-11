@@ -13,7 +13,10 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.studiohelen.santos"
+      "bundleIdentifier": "com.studiohelen.santos",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use o Face ID para desbloquear o painel do Studio Helen Santos."
+      }
     },
     "android": {
       "package": "com.studiohelen.santos",
@@ -54,7 +57,19 @@
           "microphonePermission": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear o painel do Studio Helen Santos."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear o painel do Studio Helen Santos."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

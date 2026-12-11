@@ -33,8 +33,18 @@ notificação, promoções e administração avançada já publicados.
       editáveis, log de auditoria, datas especiais, diagnóstico de fotos,
       aviso de novo agendamento, transferência de inscrição de push e
       **promoções por Web Push**
-- [ ] Login com Apple, biometria e linha do tempo visual — **não habilitados**
-      nesta versão (em standby por decisão do projeto)
+- [x] **Biometria no app nativo** (admin/admin_manager) e **passkeys no PWA**
+      (login e cadastro para administração e clientes)
+- [ ] Login com Apple e linha do tempo visual — **não habilitados** nesta versão
+      (em standby por decisão do projeto)
+
+### Últimas atualizações (11/12/2026)
+
+- **Desbloqueio biométrico** no app nativo para `admin` e `admin_manager`, uma
+  vez ao abrir o aplicativo, com fallback por e-mail e senha.
+- **Passkeys (WebAuthn)** no PWA: entrar sem senha e cadastrar/remover chaves de
+  acesso em Configurações (admin) e Meu perfil (cliente).
+- Login administrativo por passkey valida o papel antes de abrir o painel.
 
 ### Últimas atualizações (09–10/12/2026)
 
@@ -156,14 +166,14 @@ ou e-mail.
 
 ```text
 app/                              # rotas (expo-router)
-  _layout.tsx                     # AuthProvider + Stack
+  _layout.tsx                     # AuthProvider + Stack + bloqueio biométrico
   index.tsx                       # decide login / cadastro / client / admin
   instalar.tsx                    # instruções de instalação do PWA
   +html.tsx                       # documento web (manifest, ícones, SW)
   +not-found.tsx
   (auth)/
-    login.tsx                     # Google (cliente)
-    admin-login.tsx               # e-mail/senha + Turnstile (web)
+    login.tsx                     # Google + passkey (cliente)
+    admin-login.tsx               # e-mail/senha, biometria e passkey (web)
     complete-profile.tsx          # nome, WhatsApp, CPF e nascimento
   auth/callback.tsx               # retorno do OAuth (PKCE)
   client/
@@ -189,7 +199,7 @@ app/                              # rotas (expo-router)
 
 src/
   components/
-    auth/                         # AuthGate, Turnstile, telas de perfil
+    auth/                         # AuthGate, Turnstile, biometria, passkeys
     admin/                        # modais e componentes do painel
     booking/                      # componentes do fluxo de agendamento
     brand/                        # identidade visual
@@ -285,7 +295,7 @@ Variáveis públicas (embutidas no bundle):
 | `EXPO_PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | chave anon/publishable do Supabase |
 | `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | chave **pública** VAPID do Web Push |
-| `EXPO_PUBLIC_TURNSTILE_SITE_KEY` | Site Key pública do Cloudflare Turnstile (opcional, usada no login da admin na web) |
+| `EXPO_PUBLIC_TURNSTILE_SITE_KEY` | Site Key pública do Cloudflare Turnstile (opcional; exigida no login por senha/passkey da web quando o CAPTCHA está ativo) |
 
 > Segredos (chave privada VAPID, `CRON_SECRET` e `service_role`) ficam **somente**
 > no Supabase. Nunca coloque esses valores no repositório, no `.env` versionado
@@ -386,7 +396,10 @@ Estado atual da suíte:
   iPhone/iPad é obrigatório instalar o app na tela de início (iOS 16.4+).
 - **Push exige opt-in:** a cliente só recebe após permitir as notificações; a
   permissão pode ser revogada a qualquer momento no navegador.
-- **Login com Apple e biometria** não estão habilitados nesta versão.
+- **Login com Apple** não está habilitado nesta versão.
+- **Biometria** é exclusiva do app nativo (build real) e funciona como
+  desbloqueio local; **passkeys** funcionam apenas no PWA em HTTPS e dependem de
+  configuração manual no Supabase (veja `docs/auth-setup.md`).
 - **Linha do tempo visual proporcional à duração** permanece em standby; a
   agenda diária e o restante do fluxo estão funcionais.
 - A sessão web usa `localStorage` (via AsyncStorage), conforme decisão de

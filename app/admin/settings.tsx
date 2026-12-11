@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/store/auth-context';
 
 import { DateOverridesEditor } from '@/components/admin/DateOverridesEditor';
+import { PasskeyManager } from '@/components/auth/PasskeyManager';
 import { AdminHeader, HeaderIconButton } from '@/components/ui/AdminHeader';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,6 +16,7 @@ import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { WEEK_DAYS, WEEK_DAY_LABELS } from '@/constants/business';
+import { getBiometricLabel } from '@/services/biometrics';
 import { getSalonSettings } from '@/services/scheduling';
 import { saveSalonSettings } from '@/services/settings';
 import {
@@ -31,7 +33,13 @@ import type { Json, WeekDay } from '@/types/database';
 
 export default function AdminSettingsScreen() {
   const router = useRouter();
-  const { signOut } = useAuth();
+  const {
+    signOut,
+    biometricAvailable,
+    biometricEnabled,
+    enableBiometricUnlock,
+    disableBiometricUnlock,
+  } = useAuth();
   const [draft, setDraft] = useState<SalonSettingsDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +47,10 @@ export default function AdminSettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [biometricLabel, setBiometricLabel] = useState('biometria');
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -62,6 +74,36 @@ export default function AdminSettingsScreen() {
     const timeout = setTimeout(() => setSuccess(null), 3000);
     return () => clearTimeout(timeout);
   }, [success]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    void getBiometricLabel()
+      .then(setBiometricLabel)
+      .catch(() => undefined);
+  }, []);
+
+  async function handleToggleBiometric(value: boolean) {
+    if (biometricBusy) return;
+
+    setBiometricBusy(true);
+    setSecurityError(null);
+    setSecurityNotice(null);
+
+    try {
+      if (value) {
+        await enableBiometricUnlock();
+        setSecurityNotice(`Desbloqueio com ${biometricLabel} ativado neste aparelho.`);
+      } else {
+        await disableBiometricUnlock();
+        setSecurityNotice('Desbloqueio biométrico desativado neste aparelho.');
+      }
+    } catch (biometricError) {
+      setSecurityError(getErrorMessage(biometricError));
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
 
   function updateDay(day: WeekDay, patch: Partial<SalonSettingsDraft['workingDays'][WeekDay]>) {
     setDraft((current) => {
@@ -359,6 +401,38 @@ export default function AdminSettingsScreen() {
         </View>
       </Card>
 
+      {Platform.OS === 'web' ? (
+        <PasskeyManager />
+      ) : (
+        <Card style={styles.card}>
+          <Text style={styles.cardTitle}>Segurança</Text>
+          <Text style={styles.cardDescription}>
+            Proteja o painel neste aparelho. A biometria não substitui a senha no
+            servidor: ela apenas libera a sessão já salva.
+          </Text>
+
+          {biometricAvailable === null ? (
+            <Text style={styles.cardDescription}>Verificando o sensor do aparelho...</Text>
+          ) : biometricAvailable ? (
+            <SwitchRow
+              label={`Desbloquear com ${biometricLabel}`}
+              description="Pede a biometria uma vez ao abrir o aplicativo."
+              value={biometricEnabled}
+              onValueChange={(value) => void handleToggleBiometric(value)}
+              disabled={biometricBusy}
+            />
+          ) : (
+            <Text style={styles.cardDescription}>
+              Este aparelho não tem biometria cadastrada. Cadastre uma digital ou rosto
+              nas configurações do celular para ativar o desbloqueio.
+            </Text>
+          )}
+
+          {securityNotice ? <Text style={styles.securityNotice}>{securityNotice}</Text> : null}
+          {securityError ? <Text style={styles.securityError}>{securityError}</Text> : null}
+        </Card>
+      )}
+
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Notificações</Text>
         <Text style={styles.cardDescription}>
@@ -501,5 +575,13 @@ const styles = StyleSheet.create({
   linkDescription: {
     fontSize: fontSize.xs,
     color: colors.textMuted,
+  },
+  securityNotice: {
+    fontSize: fontSize.sm,
+    color: colors.success,
+  },
+  securityError: {
+    fontSize: fontSize.sm,
+    color: colors.danger,
   },
 });

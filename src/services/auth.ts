@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 
 import { getSupabase } from '@/lib/supabase';
+import { clearFreshLogin, markFreshLogin } from '@/lib/session-fresh';
 import type { User } from '@/types/database';
 import { isAdminRole } from '@/utils/profile';
 
@@ -97,6 +98,8 @@ export async function completeSessionFromUrl(url: string): Promise<void> {
   if (error) {
     throw new Error(CALLBACK_ERROR);
   }
+
+  markFreshLogin();
 }
 
 /** Retorna uma mensagem genérica quando o provedor devolve erro na URL. */
@@ -160,15 +163,62 @@ export async function signInAdminWithPassword(
   if (error) throw error;
   passwordAttempts.delete(cleanEmail);
 
+  // Marca antes de buscar o perfil: o AuthProvider também carrega o perfil em
+  // paralelo e precisa saber que esta sessão veio de um login explícito.
+  markFreshLogin();
+
   const profile = await fetchProfile(data.user.id);
 
   if (!profile) {
+    clearFreshLogin();
     await supabase.auth.signOut();
     throw new Error('Perfil não encontrado. Verifique se o banco foi configurado.');
   }
 
   if (!isAdminRole(profile.role)) {
+    clearFreshLogin();
     await supabase.auth.signOut();
+    throw new Error('Esta conta não tem acesso ao Painel Administrativo.');
+  }
+
+  return profile;
+}
+
+/**
+ * Login da administradora com passkey (WebAuthn), disponível apenas na web.
+ * A chave de acesso identifica a conta sem e-mail/senha; o papel é validado
+ * depois e a sessão é encerrada se não for da administração.
+ */
+export async function signInAdminWithPasskey(
+  captchaToken?: string,
+): Promise<User> {
+  const supabase = getSupabase();
+
+  if (Platform.OS !== 'web') {
+    throw new Error('Chaves de acesso estão disponíveis apenas no navegador.');
+  }
+
+  const { data, error } = await supabase.auth.signInWithPasskey(
+    captchaToken ? { options: { captchaToken } } : undefined,
+  );
+  if (error) throw error;
+  if (!data.session) {
+    throw new Error('Não foi possível entrar com a chave de acesso.');
+  }
+
+  markFreshLogin();
+
+  const profile = await fetchProfile(data.session.user.id);
+
+  if (!profile) {
+    clearFreshLogin();
+    await supabase.auth.signOut({ scope: 'local' });
+    throw new Error('Perfil não encontrado. Verifique se o banco foi configurado.');
+  }
+
+  if (!isAdminRole(profile.role)) {
+    clearFreshLogin();
+    await supabase.auth.signOut({ scope: 'local' });
     throw new Error('Esta conta não tem acesso ao Painel Administrativo.');
   }
 

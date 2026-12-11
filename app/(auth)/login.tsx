@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
+import { TurnstileWidget } from '@/components/auth/TurnstileWidget';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -11,6 +12,7 @@ import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { Screen } from '@/components/ui/Screen';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
 import { signInWithGoogle } from '@/services/auth';
+import { isPasskeySupported, signInWithPasskey } from '@/services/passkeys';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
@@ -30,6 +32,16 @@ export default function LoginScreen() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSignedOut, setShowSignedOut] = useState(params.signedOut === '1');
+  const [passkeySupported, setPasskeySupported] = useState(false);
+  const [passkeyPending, setPasskeyPending] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+
+  const turnstileSiteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
+
+  useEffect(() => {
+    setPasskeySupported(isPasskeySupported());
+  }, []);
 
   if (isBootstrapping) {
     return <LoadingScreen brand message="Verificando sua sessão..." />;
@@ -71,6 +83,29 @@ export default function LoginScreen() {
     }
   }
 
+  async function handlePasskey() {
+    if (passkeyPending) return;
+
+    if (Platform.OS === 'web' && turnstileSiteKey && !captchaToken) {
+      setError('Aguarde a verificação de segurança para continuar.');
+      return;
+    }
+
+    setPasskeyPending(true);
+    setError(null);
+
+    try {
+      await signInWithPasskey(captchaToken ?? undefined);
+      // A sessão chega pelo AuthProvider e a tela redireciona automaticamente.
+    } catch (passkeyError) {
+      setError(getErrorMessage(passkeyError));
+      setPasskeyPending(false);
+    } finally {
+      setCaptchaToken(null);
+      setCaptchaReset((value) => value + 1);
+    }
+  }
+
   return (
     <Screen scroll centered keyboardAvoiding>
       <Image
@@ -96,9 +131,33 @@ export default function LoginScreen() {
           variant="secondary"
           leftIcon={<Ionicons name="logo-google" size={20} color={colors.primaryDark} />}
           loading={pending}
-          disabled={pending}
+          disabled={pending || passkeyPending}
           onPress={() => void handleGoogle()}
         />
+
+        {passkeySupported ? (
+          <>
+            {turnstileSiteKey ? (
+              <View style={styles.captcha}>
+                <TurnstileWidget
+                  siteKey={turnstileSiteKey}
+                  onTokenChange={setCaptchaToken}
+                  resetSignal={captchaReset}
+                />
+              </View>
+            ) : null}
+            <Button
+              title="Entrar com chave de acesso"
+              variant="outline"
+              leftIcon={
+                <Ionicons name="finger-print-outline" size={20} color={colors.primary} />
+              }
+              loading={passkeyPending}
+              disabled={pending || passkeyPending}
+              onPress={() => void handlePasskey()}
+            />
+          </>
+        ) : null}
       </View>
 
       <View style={styles.dividerRow}>
@@ -164,6 +223,11 @@ const styles = StyleSheet.create({
   actions: {
     marginTop: spacing.xl,
     gap: spacing.md,
+  },
+  captcha: {
+    minHeight: 70,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   dividerRow: {
     flexDirection: 'row',

@@ -1,7 +1,8 @@
 # Autenticação — configuração no Supabase
 
-Guia para deixar o login da **cliente (Google)** e o login da
-**administradora (e-mail/senha)** funcionando no app.
+Guia para deixar o login da **cliente (Google/passkey)** e o login da
+**administradora (e-mail/senha, biometria no app e passkey na web)**
+funcionando no app.
 
 Projeto Supabase deste app: `https://ixbvejwhqfwucvqtgldy.supabase.co`
 
@@ -100,14 +101,46 @@ No painel: **Authentication > URL Configuration**.
 
 ### Acesso Administrativo
 
-O painel usa **somente e-mail e senha** (Supabase Auth). Não há desbloqueio
-biométrico nesta versão: o recurso foi **removido em 16/11/2026** por decisão do
-projeto, para simplificar a Etapa 2.
+O painel aceita **e-mail e senha**. Em builds nativos, `admin` e `admin_manager`
+podem ativar o **desbloqueio biométrico**; na web/PWA, qualquer conta pode
+cadastrar **passkeys** (chaves de acesso).
 
-- A sessão continua persistida (AsyncStorage) e renovada automaticamente, então
-  a Helen permanece logada até tocar em **Sair**.
-- Se a biometria voltar a ser desejada, ela pode ser reintroduzida como melhoria
-  da Etapa 6/7 — o histórico está no Git (commits `3217abf`…`1f0dc00`).
+**Biometria — app nativo (Android/iOS)**
+
+- Opcional, disponível para `admin` e `admin_manager`. Pode ser ativada na tela
+  de login administrativo ou em **Configurações → Segurança**.
+- É um **desbloqueio local**: reaproveita a sessão já persistida no aparelho e
+  não substitui a autenticação no Supabase.
+- O bloqueio acontece **uma vez ao abrir o app** (cold start). Voltar de outro
+  aplicativo não pede a biometria novamente.
+- Se a validação falhar/cancelar, a tela oferece **Entrar com e-mail e senha**,
+  que encerra a sessão local e volta ao login.
+- Exige sensor e digital/rosto cadastrados. Só funciona em build real
+  (EAS/dev build/APK); o Expo Web não tem acesso ao sensor.
+
+**Passkeys (WebAuthn) — web/PWA**
+
+- Botão **Entrar com chave de acesso** em `/admin-login` (administração) e
+  `/login` (clientes). O cadastro e a remoção ficam em
+  **Configurações → Segurança** (admin) e **Meu perfil** (cliente).
+- Antes de usar, habilite e configure no Supabase Dashboard em
+  **Authentication → Passkeys**:
+  - **RP Display Name:** `Studio Helen Santos`
+  - **RP ID:** `studiohelensantos.vercel.app`
+  - **Origens permitidas:** `https://studiohelensantos.vercel.app` e, para
+    desenvolvimento, `http://localhost:8081`
+- Exige HTTPS (ou localhost) e navegador compatível: Chrome no Android, Safari
+  no iPhone/iPad 16.4+ com o app instalado na tela de início, etc.
+- O cadastro exige usuário autenticado com e-mail confirmado. O login por
+  passkey identifica a conta sem pedir e-mail e, no acesso administrativo, o
+  papel é validado antes de abrir o painel.
+- Se o CAPTCHA do Supabase estiver ativo, o Turnstile também é exigido na
+  autenticação por passkey; o app já envia esse token nas duas telas de login.
+- A sessão continua persistida (AsyncStorage) e renovada automaticamente.
+
+> Enquanto as passkeys não forem habilitadas no painel do Supabase, o botão de
+> chave de acesso exibe uma mensagem amigável e o login por senha/Google segue
+> funcionando normalmente.
 
 ---
 
@@ -148,6 +181,12 @@ Abrir app
 4. Preencha o cadastro e confirme o redirecionamento para as abas da cliente.
 5. Abra `http://localhost:8081/admin-login`, entre com a conta da Helen e
    confirme o redirecionamento para `/admin`.
+6. **Passkeys (web):** após habilitar no Supabase, entre logada e cadastre uma
+   chave em **Meu perfil** (cliente) ou **Configurações → Segurança** (admin).
+   Depois saia e use **Entrar com chave de acesso** na tela de login.
+7. **Biometria (nativo):** em um build real (EAS/dev build/APK), entre como
+   admin, ative em **Configurações → Segurança**, feche o app e abra de novo —
+   deve pedir a digital/rosto antes de mostrar o painel.
 
 ---
 
@@ -159,15 +198,22 @@ Abrir app
 | `redirect_uri_mismatch` (Google) | URI do Supabase não cadastrada no Google | Cadastre `https://<ref>.supabase.co/auth/v1/callback` |
 | Volta para o login sem sessão | URL de retorno fora da allowlist | Adicione a URL em Authentication > URL Configuration |
 | `Esta conta não tem acesso ao painel` | Conta sem `role = 'admin'` | Rode o `update` no SQL Editor |
+| `Passkeys não estão habilitadas` | Recurso desligado no Supabase | Ative em Authentication > Passkeys e configure RP ID/origens |
+| Passkey não aparece no iPhone | Safari fora do app instalado ou iOS < 16.4 | Instale o PWA na tela de início e atualize o sistema |
+| Biometria indisponível no app | Expo Web, aparelho sem sensor ou sem digital/rosto cadastrado | Teste em build real e cadastre a biometria no celular |
 
 ---
 
 ## 7. Arquivos relacionados
 
-- `src/services/auth.ts` — OAuth, callback e login da admin
+- `src/services/auth.ts` — OAuth, callback, login da admin e login admin por passkey
+- `src/services/biometrics.ts` — biometria local (nativo)
+- `src/services/passkeys.ts` — cadastro/login/listagem/remoção de passkeys (web)
 - `src/services/users.ts` — leitura/criação/atualização do perfil
-- `src/store/auth-context.tsx` — sessão, perfil e guards
+- `src/store/auth-context.tsx` — sessão, perfil, guards e desbloqueio biométrico
 - `src/components/auth/AuthGate.tsx` — proteção das áreas client/admin
+- `src/components/auth/BiometricLockScreen.tsx` — tela de desbloqueio nativa
+- `src/components/auth/PasskeyManager.tsx` — gestão de passkeys na web
 - `app/auth/callback.tsx` — retorno do OAuth
 - `app/(auth)/login.tsx`, `app/(auth)/admin-login.tsx`,
   `app/(auth)/complete-profile.tsx`

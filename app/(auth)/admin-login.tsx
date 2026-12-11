@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ProfileErrorScreen } from '@/components/auth/ProfileErrorScreen';
@@ -11,9 +11,11 @@ import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { Screen } from '@/components/ui/Screen';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { signInAdminWithPassword } from '@/services/auth';
+import { signInAdminWithPasskey, signInAdminWithPassword } from '@/services/auth';
+import { isPasskeySupported } from '@/services/passkeys';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
 import { resolveAppRoute } from '@/utils/profile';
@@ -27,6 +29,8 @@ export default function AdminLoginScreen() {
     isBootstrapping,
     refreshProfile,
     signOut,
+    biometricAvailable,
+    enableBiometricUnlock,
   } = useAuth();
   const router = useRouter();
 
@@ -37,8 +41,15 @@ export default function AdminLoginScreen() {
   const [showSignedOut, setShowSignedOut] = useState(params.signedOut === '1');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [biometricOptIn, setBiometricOptIn] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
+  const [passkeyPending, setPasskeyPending] = useState(false);
 
   const turnstileSiteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
+
+  useEffect(() => {
+    setPasskeySupported(isPasskeySupported());
+  }, []);
 
   if (isBootstrapping) {
     return <LoadingScreen brand message="Verificando sua sessão..." />;
@@ -87,17 +98,48 @@ export default function AdminLoginScreen() {
     setError(null);
 
     try {
-      await signInAdminWithPassword(
+      const signedInProfile = await signInAdminWithPassword(
         cleanEmail,
         password,
         captchaToken ?? undefined,
       );
+
+      if (Platform.OS !== 'web' && biometricOptIn && biometricAvailable) {
+        try {
+          await enableBiometricUnlock(signedInProfile.id);
+        } catch {
+          // Se a biometria for cancelada, o login por senha continua valendo.
+        }
+      }
 
       router.replace('/admin');
     } catch (loginError) {
       setError(getErrorMessage(loginError));
     } finally {
       setSubmitting(false);
+      setCaptchaToken(null);
+      setCaptchaReset((value) => value + 1);
+    }
+  }
+
+  async function handlePasskey() {
+    if (passkeyPending) return;
+
+    if (Platform.OS === 'web' && turnstileSiteKey && !captchaToken) {
+      setError('Aguarde a verificação de segurança para continuar.');
+      return;
+    }
+
+    setPasskeyPending(true);
+    setError(null);
+
+    try {
+      await signInAdminWithPasskey(captchaToken ?? undefined);
+      router.replace('/admin');
+    } catch (passkeyError) {
+      setError(getErrorMessage(passkeyError));
+      setPasskeyPending(false);
+    } finally {
       setCaptchaToken(null);
       setCaptchaReset((value) => value + 1);
     }
@@ -149,6 +191,16 @@ export default function AdminLoginScreen() {
           onSubmitEditing={handleSubmit}
         />
 
+        {Platform.OS !== 'web' && biometricAvailable ? (
+          <SwitchRow
+            label="Desbloquear com biometria"
+            description="Pede a digital ou o rosto ao abrir o painel neste aparelho."
+            value={biometricOptIn}
+            onValueChange={setBiometricOptIn}
+            disabled={submitting}
+          />
+        ) : null}
+
         {Platform.OS === 'web' && turnstileSiteKey ? (
           <View style={styles.captcha}>
             <TurnstileWidget
@@ -163,10 +215,33 @@ export default function AdminLoginScreen() {
           title="Entrar"
           size="lg"
           loading={submitting}
-          disabled={submitting}
+          disabled={submitting || passkeyPending}
           leftIcon={<Ionicons name="log-in-outline" size={20} color={colors.white} />}
           onPress={handleSubmit}
         />
+
+        {Platform.OS === 'web' && passkeySupported ? (
+          <View style={styles.passkeyBlock}>
+            <Button
+              title="Entrar com chave de acesso"
+              variant="secondary"
+              loading={passkeyPending}
+              disabled={submitting || passkeyPending}
+              leftIcon={
+                <Ionicons
+                  name="finger-print-outline"
+                  size={20}
+                  color={colors.primaryDark}
+                />
+              }
+              onPress={() => void handlePasskey()}
+            />
+            <Text style={styles.passkeyHint}>
+              Use a digital, o rosto ou o PIN salvos neste aparelho. Não é preciso
+              digitar e-mail e senha.
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer}>
@@ -221,6 +296,15 @@ const styles = StyleSheet.create({
     minHeight: 70,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  passkeyBlock: {
+    gap: spacing.xs,
+  },
+  passkeyHint: {
+    fontSize: fontSize.xs,
+    lineHeight: 17,
+    textAlign: 'center',
+    color: colors.textMuted,
   },
   footer: {
     marginTop: spacing.xxl,
