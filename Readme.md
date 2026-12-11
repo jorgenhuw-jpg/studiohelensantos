@@ -42,6 +42,8 @@ notificação, promoções e administração avançada já publicados.
 
 - **Desbloqueio biométrico** no app nativo para `admin` e `admin_manager`, uma
   vez ao abrir o aplicativo, com fallback por e-mail e senha.
+- **Primeiro acesso no app nativo** agora é feito com **Google** (o CAPTCHA do
+  Supabase só vale para senha/OTP/passkey, então o OAuth funciona no aparelho).
 - **Passkeys (WebAuthn)** no PWA: entrar sem senha e cadastrar/remover chaves de
   acesso em Configurações (admin) e Meu perfil (cliente).
 - Passkeys **habilitadas no Supabase** (`studiohelensantos.vercel.app`).
@@ -174,7 +176,7 @@ app/                              # rotas (expo-router)
   +not-found.tsx
   (auth)/
     login.tsx                     # Google + passkey (cliente)
-    admin-login.tsx               # e-mail/senha, biometria e passkey (web)
+    admin-login.tsx               # Google (nativo), senha + biometria e passkey (web)
     complete-profile.tsx          # nome, WhatsApp, CPF e nascimento
   auth/callback.tsx               # retorno do OAuth (PKCE)
   client/

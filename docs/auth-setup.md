@@ -98,18 +98,23 @@ No painel: **Authentication > URL Configuration**.
    fica em `EXPO_PUBLIC_TURNSTILE_SITE_KEY` e o token é enviado ao Supabase.
    O CAPTCHA **está ativo** neste projeto (provider `turnstile`). O widget não
    aparece em builds nativos, então o login administrativo nativo por
-   e-mail/senha não funciona enquanto o CAPTCHA estiver ligado — a biometria
-   nativa depende de uma sessão já válida (primeiro login na web) ou de
-   desativar o CAPTCHA.
+   e-mail/senha não funciona enquanto o CAPTCHA estiver ligado. Por isso o
+   primeiro acesso no app nativo é feito com **Google** (o OAuth não passa pelo
+   CAPTCHA): a sessão fica salva no aparelho e a biometria pode ser ativada.
+   Contas sem identidade Google (ex.: `admin_manager` criada só com e-mail)
+   precisam vincular uma conta Google no painel ou usar o PWA.
 
 ### Acesso Administrativo
 
-O painel aceita **e-mail e senha**. Em builds nativos, `admin` e `admin_manager`
-podem ativar o **desbloqueio biométrico**; na web/PWA, qualquer conta pode
-cadastrar **passkeys** (chaves de acesso).
+Na web o painel aceita **e-mail e senha** e **passkeys**. No app nativo, o
+**primeiro acesso é com Google**; depois disso, `admin` e `admin_manager` podem
+ativar o **desbloqueio biométrico**. Na web/PWA, qualquer conta pode cadastrar
+**passkeys** (chaves de acesso).
 
 **Biometria — app nativo (Android/iOS)**
 
+- Primeiro acesso no aparelho: **Continuar com Google** na tela de login
+  administrativo. O Google não exige CAPTCHA e cria a sessão local.
 - Opcional, disponível para `admin` e `admin_manager`. Pode ser ativada na tela
   de login administrativo ou em **Configurações → Segurança**.
 - É um **desbloqueio local**: reaproveita a sessão já persistida no aparelho e
@@ -187,11 +192,12 @@ Abrir app
 4. Preencha o cadastro e confirme o redirecionamento para as abas da cliente.
 5. Abra `http://localhost:8081/admin-login`, entre com a conta da Helen e
    confirme o redirecionamento para `/admin`.
-6. **Passkeys (web):** após habilitar no Supabase, entre logada e cadastre uma
-   chave em **Meu perfil** (cliente) ou **Configurações → Segurança** (admin).
-   Depois saia e use **Entrar com chave de acesso** na tela de login.
-7. **Biometria (nativo):** em um build real (EAS/dev build/APK), entre como
-   admin, ative em **Configurações → Segurança**, feche o app e abra de novo —
+6. **Passkeys (web):** entre logada e cadastre uma chave em **Meu perfil**
+   (cliente) ou **Configurações → Segurança** (admin). Depois saia e use
+   **Entrar com chave de acesso** na tela de login.
+7. **Biometria (nativo):** em um build real (EAS/dev build/APK), toque em
+   **Continuar com Google** no login administrativo (primeiro acesso), ative o
+   desbloqueio em **Configurações → Segurança**, feche o app e abra de novo —
    deve pedir a digital/rosto antes de mostrar o painel.
 
 ---

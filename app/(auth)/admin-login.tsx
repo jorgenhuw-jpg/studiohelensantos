@@ -14,7 +14,11 @@ import { Screen } from '@/components/ui/Screen';
 import { SwitchRow } from '@/components/ui/SwitchRow';
 import { TextField } from '@/components/ui/TextField';
 import { colors, fontSize, radius, spacing } from '@/constants/theme';
-import { signInAdminWithPasskey, signInAdminWithPassword } from '@/services/auth';
+import {
+  signInAdminWithGoogle,
+  signInAdminWithPasskey,
+  signInAdminWithPassword,
+} from '@/services/auth';
 import { isPasskeySupported } from '@/services/passkeys';
 import { useAuth } from '@/store/auth-context';
 import { getErrorMessage } from '@/utils/errors';
@@ -44,6 +48,7 @@ export default function AdminLoginScreen() {
   const [biometricOptIn, setBiometricOptIn] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
+  const [googlePending, setGooglePending] = useState(false);
 
   const turnstileSiteKey = process.env.EXPO_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
@@ -114,11 +119,47 @@ export default function AdminLoginScreen() {
 
       router.replace('/admin');
     } catch (loginError) {
-      setError(getErrorMessage(loginError));
+      const rawMessage =
+        loginError instanceof Error ? loginError.message : String(loginError);
+      if (Platform.OS !== 'web' && /captcha/i.test(rawMessage)) {
+        setError(
+          'O CAPTCHA do Supabase não funciona no app. Entre com o Google ou use a versão web.',
+        );
+      } else {
+        setError(getErrorMessage(loginError));
+      }
     } finally {
       setSubmitting(false);
       setCaptchaToken(null);
       setCaptchaReset((value) => value + 1);
+    }
+  }
+
+  async function handleGoogle() {
+    if (googlePending || submitting) return;
+
+    setGooglePending(true);
+    setError(null);
+
+    try {
+      const signedIn = await signInAdminWithGoogle();
+      if (signedIn === 'canceled') {
+        setGooglePending(false);
+        return;
+      }
+
+      if (biometricOptIn && biometricAvailable) {
+        try {
+          await enableBiometricUnlock(signedIn.id);
+        } catch {
+          // Se a biometria for cancelada, o login com Google continua valendo.
+        }
+      }
+
+      router.replace('/admin');
+    } catch (googleError) {
+      setError(getErrorMessage(googleError));
+      setGooglePending(false);
     }
   }
 
@@ -155,11 +196,37 @@ export default function AdminLoginScreen() {
         </View>
         <Text style={styles.title}>Painel Administrativo</Text>
         <Text style={styles.subtitle}>
-          Acesso restrito. Entre com o e-mail e a senha.
+          {Platform.OS === 'web'
+            ? 'Acesso restrito. Entre com o e-mail e a senha.'
+            : 'Acesso restrito. No app, use o Google para o primeiro acesso.'}
         </Text>
       </View>
 
       {error ? <ErrorBanner message={error} /> : null}
+
+      {Platform.OS !== 'web' ? (
+        <View style={styles.nativeBlock}>
+          <Button
+            title="Continuar com Google"
+            variant="secondary"
+            size="lg"
+            loading={googlePending}
+            disabled={submitting || passkeyPending || googlePending}
+            leftIcon={<Ionicons name="logo-google" size={20} color={colors.primaryDark} />}
+            onPress={() => void handleGoogle()}
+          />
+          <Text style={styles.passkeyHint}>
+            O CAPTCHA do Supabase não está disponível no app. O Google cria a
+            sessão neste aparelho; depois você pode ativar o desbloqueio
+            biométrico.
+          </Text>
+          <View style={styles.divider}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>ou entre com e-mail e senha</Text>
+            <View style={styles.dividerLine} />
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.form}>
         <TextField
@@ -173,7 +240,7 @@ export default function AdminLoginScreen() {
           autoComplete="email"
           textContentType="emailAddress"
           leftIcon="mail-outline"
-          editable={!submitting}
+          editable={!submitting && !googlePending}
         />
 
         <TextField
@@ -186,7 +253,7 @@ export default function AdminLoginScreen() {
           autoComplete="current-password"
           textContentType="password"
           leftIcon="lock-closed-outline"
-          editable={!submitting}
+          editable={!submitting && !googlePending}
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
         />
@@ -197,7 +264,7 @@ export default function AdminLoginScreen() {
             description="Pede a digital ou o rosto ao abrir o painel neste aparelho."
             value={biometricOptIn}
             onValueChange={setBiometricOptIn}
-            disabled={submitting}
+            disabled={submitting || googlePending}
           />
         ) : null}
 
@@ -215,7 +282,7 @@ export default function AdminLoginScreen() {
           title="Entrar"
           size="lg"
           loading={submitting}
-          disabled={submitting || passkeyPending}
+          disabled={submitting || passkeyPending || googlePending}
           leftIcon={<Ionicons name="log-in-outline" size={20} color={colors.white} />}
           onPress={handleSubmit}
         />
@@ -291,6 +358,25 @@ const styles = StyleSheet.create({
   },
   form: {
     gap: spacing.lg,
+  },
+  nativeBlock: {
+    gap: spacing.sm,
+    marginBottom: spacing.xl,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: colors.border,
+  },
+  dividerText: {
+    fontSize: fontSize.xs,
+    color: colors.textMuted,
   },
   captcha: {
     minHeight: 70,

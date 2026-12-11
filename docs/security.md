@@ -94,10 +94,11 @@ não mude.
   apenas em **Authentication → Protection** no Supabase.
 - Sem o `captchaToken`, o login por senha e a autenticação por passkey falham
   (refresh de sessão e OAuth não são afetados).
-- Builds nativos não renderizam o widget: com o CAPTCHA ligado, o login
-  administrativo nativo por e-mail/senha precisa de adaptação separada. Nesse
-  cenário, a biometria só funciona depois de uma sessão válida existente ou de
-  um primeiro login feito na web.
+- Builds nativos não renderizam o widget. Com o CAPTCHA ligado, o primeiro
+  acesso administrativo no app usa **Google** (OAuth não passa pelo CAPTCHA);
+  a sessão fica salva no aparelho e a biometria pode ser ativada. E-mail/senha
+  no app nativo exige adaptação separada (ex.: Turnstile em WebView) e hoje
+  falha com `captcha_failed`.
 - `get_busy_intervals` aceita no máximo 62 dias por consulta.
 - Uma cliente autenticada pode criar no máximo 10 agendamentos por hora;
   administradoras ficam de fora.

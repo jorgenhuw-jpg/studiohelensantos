@@ -155,14 +155,15 @@ public/                       # arquivos estáticos do PWA (manifest/SW na Etapa
   `/complete-profile` antes de acessar as abas.
 
 **Login da administradora**
-- `/admin-login` com e-mail e senha (Supabase Auth).
+- `/admin-login`: **Google** no app nativo (primeiro acesso, sem CAPTCHA) e
+  **e-mail/senha** na web (Supabase Auth com Turnstile).
 - Contas que não sejam `role = 'admin'` ou `admin_manager` são desconectadas com
   mensagem clara.
 - Sessão persistida com renovação automática; encerra apenas pelo botão de sair.
 - **Biometria (nativo):** desbloqueio local opcional, uma vez ao abrir o app,
   disponível em build real (EAS/dev build/APK).
-- **Passkeys (web):** login sem senha no PWA, após habilitar
-  **Authentication → Passkeys** no Supabase. Veja `docs/auth-setup.md`.
+- **Passkeys (web):** login sem senha no PWA; já habilitadas no Supabase. Veja
+  `docs/auth-setup.md`.
 
 **Roteamento por perfil**
 - `/` decide: `/login`, `/complete-profile`, `/client` ou `/admin`.

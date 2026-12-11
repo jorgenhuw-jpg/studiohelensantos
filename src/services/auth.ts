@@ -185,6 +185,44 @@ export async function signInAdminWithPassword(
 }
 
 /**
+ * Primeiro acesso administrativo no app nativo via Google.
+ * O CAPTCHA do Supabase não é aplicado ao OAuth (só a senha/OTP/passkey),
+ * então o Google cria a sessão no aparelho e permite ativar a biometria.
+ */
+export async function signInAdminWithGoogle(): Promise<User | 'canceled'> {
+  const supabase = getSupabase();
+
+  if (Platform.OS === 'web') {
+    throw new Error('Na web, use e-mail e senha ou chave de acesso.');
+  }
+
+  const result = await signInWithGoogle();
+  if (result !== 'success') return 'canceled';
+
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) {
+    throw new Error('Não foi possível concluir o login com Google.');
+  }
+
+  const profile = await fetchProfile(data.session.user.id);
+
+  if (!profile) {
+    clearFreshLogin();
+    await supabase.auth.signOut({ scope: 'local' });
+    throw new Error('Perfil não encontrado. Verifique se o banco foi configurado.');
+  }
+
+  if (!isAdminRole(profile.role)) {
+    clearFreshLogin();
+    await supabase.auth.signOut({ scope: 'local' });
+    throw new Error('Esta conta não tem acesso ao Painel Administrativo.');
+  }
+
+  return profile;
+}
+
+/**
  * Login da administradora com passkey (WebAuthn), disponível apenas na web.
  * A chave de acesso identifica a conta sem e-mail/senha; o papel é validado
  * depois e a sessão é encerrada se não for da administração.
