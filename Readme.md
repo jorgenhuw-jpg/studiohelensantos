@@ -48,6 +48,8 @@ notificação, promoções e administração avançada já publicados.
   acesso em Configurações (admin) e Meu perfil (cliente).
 - Passkeys **habilitadas no Supabase** (`studiohelensantos.vercel.app`).
 - Login administrativo por passkey valida o papel antes de abrir o painel.
+- **Fluxo validado no app:** Google → painel → ativação do desbloqueio
+  biométrico no aparelho.
 
 ### Últimas atualizações (09–10/12/2026)
 
@@ -403,6 +405,9 @@ Estado atual da suíte:
 - **Biometria** é exclusiva do app nativo (build real) e funciona como
   desbloqueio local; **passkeys** funcionam apenas no PWA em HTTPS e já estão
   habilitadas no Supabase (veja `docs/auth-setup.md`).
+- **Primeiro acesso administrativo no app** é via Google, porque o CAPTCHA do
+  Supabase não funciona no nativo. Contas sem identidade Google (ex.:
+  `admin_manager` só com e-mail) devem usar o PWA ou vincular um Google.
 - **Linha do tempo visual proporcional à duração** permanece em standby; a
   agenda diária e o restante do fluxo estão funcionais.
 - A sessão web usa `localStorage` (via AsyncStorage), conforme decisão de
