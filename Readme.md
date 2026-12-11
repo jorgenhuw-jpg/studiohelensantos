@@ -44,6 +44,7 @@ notificação, promoções e administração avançada já publicados.
   vez ao abrir o aplicativo, com fallback por e-mail e senha.
 - **Passkeys (WebAuthn)** no PWA: entrar sem senha e cadastrar/remover chaves de
   acesso em Configurações (admin) e Meu perfil (cliente).
+- Passkeys **habilitadas no Supabase** (`studiohelensantos.vercel.app`).
 - Login administrativo por passkey valida o papel antes de abrir o painel.
 
 ### Últimas atualizações (09–10/12/2026)
@@ -398,8 +399,8 @@ Estado atual da suíte:
   permissão pode ser revogada a qualquer momento no navegador.
 - **Login com Apple** não está habilitado nesta versão.
 - **Biometria** é exclusiva do app nativo (build real) e funciona como
-  desbloqueio local; **passkeys** funcionam apenas no PWA em HTTPS e dependem de
-  configuração manual no Supabase (veja `docs/auth-setup.md`).
+  desbloqueio local; **passkeys** funcionam apenas no PWA em HTTPS e já estão
+  habilitadas no Supabase (veja `docs/auth-setup.md`).
 - **Linha do tempo visual proporcional à duração** permanece em standby; a
   agenda diária e o restante do fluxo estão funcionais.
 - A sessão web usa `localStorage` (via AsyncStorage), conforme decisão de

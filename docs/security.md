@@ -85,19 +85,19 @@ não mude.
 - O limite real de login/cadastro fica no **Supabase Auth**. Configure rate
   limits no painel; o resfriamento no navegador é apenas auxiliar e pode ser
   burlado.
-- CAPTCHA: o widget do Cloudflare Turnstile aparece na web em `/admin-login`
+- CAPTCHA **ativo** neste projeto (provider `turnstile`, confirmado em 11/12/2026).
+  O widget do Cloudflare Turnstile aparece na web em `/admin-login`
   (login por senha e passkey) e em `/login` quando há uma chave de acesso
   disponível. O token vai em `signInAdminWithPassword`, `signInAdminWithPasskey`
   e `signInWithPasskey`. A Site Key pública fica em
   `EXPO_PUBLIC_TURNSTILE_SITE_KEY` (Vercel, tipo **Config**); a Secret Key fica
   apenas em **Authentication → Protection** no Supabase.
-- Ative **Enable CAPTCHA protection** no Supabase somente depois do deploy com o
-  widget. Sem o `captchaToken`, o login por senha e a autenticação por passkey
-  falham (refresh de sessão e OAuth não são afetados).
-- Builds nativos não renderizam o widget: se o CAPTCHA for ligado no projeto, o
-  login administrativo nativo por e-mail/senha precisa de adaptação separada.
-  Nesse cenário, a biometria só funciona depois de uma sessão válida existente
-  ou de um primeiro login feito na web.
+- Sem o `captchaToken`, o login por senha e a autenticação por passkey falham
+  (refresh de sessão e OAuth não são afetados).
+- Builds nativos não renderizam o widget: com o CAPTCHA ligado, o login
+  administrativo nativo por e-mail/senha precisa de adaptação separada. Nesse
+  cenário, a biometria só funciona depois de uma sessão válida existente ou de
+  um primeiro login feito na web.
 - `get_busy_intervals` aceita no máximo 62 dias por consulta.
 - Uma cliente autenticada pode criar no máximo 10 agendamentos por hora;
   administradoras ficam de fora.
@@ -183,8 +183,9 @@ Typecheck, testes e export web passaram com esse conjunto.
   usuário (`studiohelen.biometric-unlock.<uuid>`), não é uma credencial de
   servidor e é oferecida apenas a `admin`/`admin_manager`.
 - **Passkeys (web):** usa a API de passkeys do Supabase Auth (WebAuthn) com
-  credenciais descobríveis. Exige HTTPS/localhost e configuração manual em
-  **Authentication → Passkeys** (RP ID e origens em `docs/auth-setup.md`).
+  credenciais descobríveis. Exige HTTPS e está **habilitado** no projeto desde
+  11/12/2026 (RP ID `studiohelensantos.vercel.app`, origem
+  `https://studiohelensantos.vercel.app`; detalhes em `docs/auth-setup.md`).
   O login administrativo por passkey valida o papel e encerra a sessão local se
   a conta não for da administração.
 - Nenhum segredo novo é versionado; a configuração de RP/origens fica no painel

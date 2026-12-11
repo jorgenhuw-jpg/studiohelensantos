@@ -96,8 +96,11 @@ No painel: **Authentication > URL Configuration**.
    `role = 'admin'` (a sessão é encerrada e uma mensagem é exibida).
 5. Na web, o login administrativo usa Cloudflare Turnstile: a Site Key pública
    fica em `EXPO_PUBLIC_TURNSTILE_SITE_KEY` e o token é enviado ao Supabase.
-   Ative o CAPTCHA no Supabase somente após o deploy com o widget, senão o login
-   falha. O widget não aparece em builds nativos.
+   O CAPTCHA **está ativo** neste projeto (provider `turnstile`). O widget não
+   aparece em builds nativos, então o login administrativo nativo por
+   e-mail/senha não funciona enquanto o CAPTCHA estiver ligado — a biometria
+   nativa depende de uma sessão já válida (primeiro login na web) ou de
+   desativar o CAPTCHA.
 
 ### Acesso Administrativo
 
@@ -123,24 +126,27 @@ cadastrar **passkeys** (chaves de acesso).
 - Botão **Entrar com chave de acesso** em `/admin-login` (administração) e
   `/login` (clientes). O cadastro e a remoção ficam em
   **Configurações → Segurança** (admin) e **Meu perfil** (cliente).
-- Antes de usar, habilite e configure no Supabase Dashboard em
-  **Authentication → Passkeys**:
+- Já habilitado neste projeto em **Authentication → Passkeys**:
   - **RP Display Name:** `Studio Helen Santos`
   - **RP ID:** `studiohelensantos.vercel.app`
-  - **Origens permitidas:** `https://studiohelensantos.vercel.app` e, para
-    desenvolvimento, `http://localhost:8081`
+  - **Origem permitida:** `https://studiohelensantos.vercel.app`
+- WebAuthn exige que a origem pertença ao RP ID. Por isso `localhost` **não**
+  funciona junto do RP ID de produção: para testar em desenvolvimento, troque
+  temporariamente o **RP ID** para `localhost` e a origem para
+  `http://localhost:8081` (não dá para manter os dois ao mesmo tempo).
 - Exige HTTPS (ou localhost) e navegador compatível: Chrome no Android, Safari
   no iPhone/iPad 16.4+ com o app instalado na tela de início, etc.
 - O cadastro exige usuário autenticado com e-mail confirmado. O login por
   passkey identifica a conta sem pedir e-mail e, no acesso administrativo, o
   papel é validado antes de abrir o painel.
-- Se o CAPTCHA do Supabase estiver ativo, o Turnstile também é exigido na
-  autenticação por passkey; o app já envia esse token nas duas telas de login.
+- Se o CAPTCHA do Supabase estiver ativo (é o caso hoje: `turnstile`), o
+  Turnstile também é exigido na autenticação por passkey; o app já envia esse
+  token nas duas telas de login.
 - A sessão continua persistida (AsyncStorage) e renovada automaticamente.
 
-> Enquanto as passkeys não forem habilitadas no painel do Supabase, o botão de
-> chave de acesso exibe uma mensagem amigável e o login por senha/Google segue
-> funcionando normalmente.
+> As passkeys estão habilitadas neste projeto. Se forem desligadas no painel, o
+> botão de chave de acesso exibe uma mensagem amigável e o login por
+> senha/Google segue funcionando normalmente.
 
 ---
 
